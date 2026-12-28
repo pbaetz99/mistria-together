@@ -5,6 +5,7 @@
 // ("inv"): items and note reach the host's save together or not at all. No gold and no renown in here: both are shared numbers.
 // Her own turn-ins get a number too, when the host hears of them: his save can have the finished quest before it has her bag with the reward. Until
 // she hears that number their keys stand beside the note ("qown"), so a bag that has the reward is not given it again.
+// "rk" beside them: the number up to which her potions of past town ranks are settled (mt_owed_ranks).
 // "gd" beside them: gold she owes the shared purse (MpProgress.gml mp_prog_on_num_delta), "gs": the same as of the last save.
 
 #macro MT_OWED_MAX 256 // turn-ins kept per figure (shortcut: beyond it the oldest is lost for a player who stays away that long, heard ones first)
@@ -44,16 +45,43 @@ function mt_owed_add(_key, _its, _heard = false) {
         var _en = _st[_i];
         if (!is_struct(_en) || !is_struct(_en[$ "sec"])) { continue; }
         mt_owed_trim(_en);
-        _en.on = _n;
-        array_push(_en.owed, { n: _n, key: _key, its: _its, hd: _heard });
-        if (array_length(_en.owed) > MT_OWED_MAX) {
-            var _at = 0; // the oldest heard one, so a partner's claims never push out the host's own; none: the oldest
-            for (var _j = 0; _j < array_length(_en.owed); _j++) { if (_en.owed[_j][$ "hd"] == true) { _at = _j; break; } }
-            show_debug_message("[MT] owed: more than " + string(MT_OWED_MAX) + " turn-ins wait for a player, " + string(_en.owed[_at].key) + " is dropped");
-            array_delete(_en.owed, _at, 1);
-        }
+        mt_owed_push(_en, _n, _key, _its, _heard);
     }
     return _n;
+}
+
+function mt_owed_push(_en, _n, _key, _its, _heard) {
+    _en.on = _n;
+    array_push(_en.owed, { n: _n, key: _key, its: _its, hd: _heard });
+    if (array_length(_en.owed) > MT_OWED_MAX) {
+        var _at = 0; // the oldest heard one, so a partner's claims never push out the host's own; none: the oldest
+        for (var _j = 0; _j < array_length(_en.owed); _j++) { if (_en.owed[_j][$ "hd"] == true) { _at = _j; break; } }
+        show_debug_message("[MT] owed: more than " + string(MT_OWED_MAX) + " turn-ins wait for a player, " + string(_en.owed[_at].key) + " is dropped");
+        array_delete(_en.owed, _at, 1);
+    }
+}
+
+// The stamina potions of the town ranks (every tenth level) are for both. Those of ranks from before her figure, or that a build before mp_ql_renown_bound
+// paid to the host alone, nobody owed her: they go onto the list of this one figure, once. Not when anything in the figure says she had a potion: it may
+// have come out of a shared chest and lie in one again, so nobody can tell how many she had. _tell: she is here, she gets them now.
+function mt_owed_ranks(_en, _tell = false) {
+    var _book = _en.sec[$ "book"], _core = _en.sec[$ "core"], _stats = is_struct(_core) ? _core[$ "stats"] : undefined;
+    if (_en[$ "rk"] != undefined) { return; }
+    if (!is_struct(_book) || !is_array(_book[$ "items_acquired"]) || !is_struct(_stats) || !mt_fh_isnum(_stats[$ "base_stamina"])) { return; } // not whole: asked again with the next copy
+    mt_owed_trim(_en);
+    var _known = [];
+    for (var _i = 0; _i < array_length(_en.owed); _i++) { array_push(_known, _en.owed[_i].key); }
+    var _had = _stats.base_stamina > fiddle_get("misc/ari_stats/base_stamina")
+        || string_pos("\"stamina_up\"", json_stringify([_en.sec[$ "inv"], _book.items_acquired, _book[$ "renown_reward_inventory"]])) > 0;
+    var _top = _had ? 0 : min(mt_wr_paid_level(), RENOWN.rewards.count());
+    for (var _l = 0; _l < _top; _l++) {
+        var _its = mp_ql_renown_bound(_l), _key = mp_ql_key("renown", _l);
+        if (array_length(_its) != 1 || _its[0].it.item_id != "stamina_up" || array_contains(_known, _key)) { continue; }
+        mt_owed_push(_en, mt_owed_top("on") + 1, _key, _its, false);
+        if (_tell) { mp_emit_event({ k: "p_ql", key: _key, from: string(ARI.name), its: _its, n: _en.on }); }
+    }
+    _en.rk = _en.on;
+    show_debug_message("[MT] owed: potions of past town ranks settled, " + (_had ? "she had one before" : string(array_length(_en.owed) - array_length(_known)) + " for her"));
 }
 
 // The store has just been saved (mt_fh_on_saving).
@@ -98,7 +126,8 @@ function mt_owed_read(_e) {
         array_push(_out, { n: _o.n, key: _o.key, its: _o.its, hd: _o[$ "hd"] == true }); // hd: a full list drops the same entry as before the load (mt_owed_add)
         _last = _o.n;
     }
-    return { on: _on, owed: _out, gd: (mt_fh_isnum(_e[$ "gd"]) && _e.gd > 0) ? floor(_e.gd) : 0 };
+    return { on: _on, owed: _out, rk: (mt_fh_isnum(_e[$ "rk"]) && _e.rk <= _on) ? _e.rk : undefined, // above the counter: written outside a save, its list has none of those potions
+        gd: (mt_fh_isnum(_e[$ "gd"]) && _e.gd > 0) ? floor(_e.gd) : 0 };
 }
 
 // ---------------------------------------------------------------- joiner

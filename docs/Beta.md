@@ -2,7 +2,7 @@
 
 # The 1.0 beta
 
-> **The beta is the only version on offer.** Current version: **1.0.0-beta16** (beta update 27, 28 December 2026), for **Fields of Mistria 1.0.9**. It is for testing: back up your saves first.
+> **The beta is the only version on offer.** Current version: **1.0.0-beta17** (beta update 28, 28 December 2026), for **Fields of Mistria 1.0.9**. It is for testing: back up your saves first.
 
 The co-op part runs **inside the game**. There is no extra program to start. The download is a [pre-release on GitHub](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) that is updated in place; there is no "latest" release yet.
 
@@ -14,10 +14,10 @@ On this page: [How well is it tested?](#how-well-is-it-tested) · [What works to
 
 | Where | What was done |
 |---|---|
-| **Lab**, beta16 | Two linked games ran for two hours under test scripts: 8 day changes, no differences between the two farms, no crashes. More rounds played the new rules and most of the fixes one by one, with cut connections, farm copies and swapped roles. |
+| **Lab**, beta17 | Two linked games ran for two hours under test scripts: 8 day changes, no differences between the two farms, no crashes. More rounds played most of the fixes one by one, with cut connections and farm copies. A farm saved with beta16 loaded without differences. |
 | **Lab**, quests | 96 of 374 quests played in full by two players. For all but one of the rest, one quest of the same kind was played. |
 | **Real PCs** | Some early betas, and one evening with **beta6** over Steam: a Linux host and a Windows player. Joining and playing worked. We also saw short freezes and farm differences; we fixed the causes we found, but have not checked again on real PCs. One evening with **beta15** over Steam, also a Linux host and a Windows player: it found the elevator crash that beta15.1 fixes, and that the stable bell and *Go there* did not work everywhere, which beta16 fixes. |
-| **Not tried on real PCs yet** | Everything new in beta16, the fixes in beta7 to beta15 one by one, Windows as the host, the automatic update on Windows, the fixes for Steam invitations, a two-hour session, delay over the internet. |
+| **Not tried on real PCs yet** | Everything new in beta16 and beta17, the fixes in beta7 to beta15 one by one, Windows as the host, the automatic update on Windows, the fixes for Steam invitations, a two-hour session, delay over the internet. |
 
 These docs use four words for the state of a feature:
 
@@ -55,7 +55,7 @@ The short version. [Features](Features.md) has every detail.
 | Automatic update on Linux | Works | |
 | Automatic update on Windows | Works, lightly tested | Never run on a real Windows PC. |
 | Own pictures | Partly | Only the host's pictures are sent. Not played with two players on game 1.0.9. |
-| Extension packages | Partly | Made for the older 5.5, not part of the beta download, not checked with beta16. See [Extension Kit](Extension-Kit.md). |
+| Extension packages | Partly | Made for the older 5.5, not part of the beta download, not checked with beta17. See [Extension Kit](Extension-Kit.md). |
 
 <img src="../screenshots/mine.png" alt="A player in the mines next to the ladder up" width="480">
 
@@ -72,7 +72,7 @@ Every step is on the [Installation](Installation.md) page. It is the same if you
 
 ## Fields of Mistria 1.0.9
 
-- Beta16 is made for game **1.0.9**. It also accepts 1.0.8, but both players need the **same** game version.
+- Beta17 is made for game **1.0.9**. It also accepts 1.0.8, but both players need the **same** game version.
 - The official stable version 0.18.0 of the Mods of Mistria Installer cannot install mods on game 1.0.9 ([upstream issue](https://github.com/Garethp/Mods-of-Mistria-Installer/issues/250)). The official answer is version 0.19.0, which is still a beta. Until it is stable, our beta downloads **our own modified build** (0.18.0-mt.1, GPL-3.0).
 - It is not the official installer. Please do not report its problems upstream. Source and changes: [pbaetz99/Mods-of-Mistria-Installer](https://github.com/pbaetz99/Mods-of-Mistria-Installer).
 
@@ -86,7 +86,7 @@ The full list, with what you can do about each problem, is on [Known issues](Kno
 
 ## Coming next (in testing)
 
-The next beta is being built and is **not released**. What is planned for it is at the top of the [Changelog](Changelog.md#coming-next-in-testing-not-released). It can still change.
+The next beta will bring fixes for what the tests and your reports show. There is no fixed list yet. What has to happen before 1.0.0 is on the [Roadmap](Roadmap.md#before-100).
 
 ## If something goes wrong
 

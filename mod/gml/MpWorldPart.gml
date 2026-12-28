@@ -16,7 +16,7 @@ function mp_ev_redo_skip(_r, _ev) {
         var _n = mp_cslot_home(_ev);
         return _n == undefined || (array_contains(_r.had, _n) && !array_contains(_r.got, _n));
     }
-    if _ev.k == "bell" || _ev.k == "ahome" { return !array_contains(_r.locs, LocationId.Farm); } // only a farm that came whole brought other animals
+    if _ev.k == "bell" || _ev.k == "ahome" || _ev.k == "p_ag" { return !array_contains(_r.locs, LocationId.Farm); } // only a farm that came whole brought other animals
     if !array_contains(MP_EV_GRID_KINDS, _ev.k) || _ev[$ "di"] != undefined { return true; }
     if array_contains(_r.locs, _ev[$ "loc"]) { return false; }
     var _sc = _r[$ "sect"] ?? [];
@@ -346,6 +346,7 @@ function mp_world_apply_part(snapshot) {
     mp_forget_old_nodes(_old);
     if array_contains(_locs, LocationId.Farm) {
         global.__buildings = undefined;
+        mp_prog_sold_out();
         global.mp_bell_due = {}; // as the full copy
         try { setup_expansion_blockers(GRIDS[LocationId.Farm]); } catch (_xe) { show_debug_message("[MT] partial: expansion blockers failed: " + string(_xe)); } // as the full copy (Game.gml:339)
     }

@@ -1466,7 +1466,7 @@ function mt_fh_read_file(_path) {
         var _ow = mt_owed_read(_e);
         array_push(_figs, { keys: _keys, name: is_string(_e[$ "name"]) ? _e.name : "", rev: mt_fh_isnum(_e[$ "rev"]) ? _e.rev : 1,
                             cal: mt_fh_isnum(_e[$ "cal"]) ? _e.cal : 0, gv: is_string(_e[$ "gv"]) ? _e.gv : "", mv: is_string(_e[$ "mv"]) ? _e.mv : "",
-                            sec: _e.sec, on: _ow.on, os: _ow.on, owed: _ow.owed, gd: _ow.gd, gs: _ow.gd });
+                            sec: _e.sec, on: _ow.on, os: _ow.on, owed: _ow.owed, rk: _ow[$ "rk"], gd: _ow.gd, gs: _ow.gd });
     }
     _d.figs = _figs;
     return _d;
@@ -1822,8 +1822,10 @@ function mt_fh_snapshot_part() {
                     }
                     if (array_length(_chk.warns) > 0) { mt_fht_once("fh_warn_host"); }
                     _part.state = "known";
+                    try { mt_owed_ranks(_en); } catch (_re) { mp_prog_err("owed_ranks", _re); }
                     mt_owed_trim(_en);
                     _part.owed = _en.owed; // MpOwed.gml
+                    _part.on = mt_owed_top("on");
                     _part.fig = _en.sec;
                     _part.cal = _en[$ "cal"]; // her day, for the rest rule (MpFarmhandTitle.gml)
                     _part.rev = _en[$ "rev"]; // her counter goes on above this (MpFarmhandNet.gml)

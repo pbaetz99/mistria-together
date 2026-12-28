@@ -1045,7 +1045,9 @@ function mp_npc_inv(_g) {
             _mine ? "op " + string(_g.lw[_i]) : "game");
         show_debug_message("[MT] npc inv: " + _g.inv_last);
         with (_in) { fsm.change_state_instant(NpcState.Default); }
-        NPCS[_i].itinerary = undefined;
+        // Out of its walk as in mp_npc_follow_one, not only the path dropped, or the brain logs "we lost our path" (PathfindingSubTree.gml). No "instance"
+        // put back: this one goes in the next line, and its clean-up (par_NPC.gml) sets the key to undefined.
+        interrupt_npc(NPCS[_i]);
         instance_destroy(_in);
         _g.inv[_i] = -1;
     }

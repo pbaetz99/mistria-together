@@ -8,7 +8,7 @@ What changed in each version, from the player's view. Newest first. Only the new
 
 | Version | Date (2026) | In short |
 |---|---|---|
-| [Next beta](#coming-next-in-testing-not-released) | not released | Three small fixes |
+| [1.0.0-beta17](#100-beta17) | 28 December | Animal sales, building sites and rewards count once |
 | [1.0.0-beta16](#100-beta16) | 28 December | Mine ladders wait for both, own heart scenes, fewer crashes |
 | [1.0.0-beta15.1](#100-beta151) | 27 December | Hotfix: crash in the mine elevator |
 | [1.0.0-beta15](#100-beta15) | 25 December | No crash while crafting, mine elevator for both |
@@ -29,13 +29,25 @@ What changed in each version, from the player's view. Newest first. Only the new
 | [1.0.0-beta1 and 1.1](#100-beta1-and-beta11) | 12 December | First beta, runs inside the game |
 | [5.5](#version-55-history) | before that | The old version, history only |
 
-## Coming next (in testing, not released)
+## 1.0.0-beta17
 
-**You cannot get this yet, and it can still change.**
+*28 December 2026. Animal sales, building sites and rewards count once.*
 
-- If you both click *Build* or *Remove* at a building site in the same moment, only one click counts.
-- A crash right after choosing a stable for an animal writes the emergency save.
-- The co-op lobby offers *Continue* also after the host has played the shared farm alone.
+**Farm and animals**
+- **Selling an animal counts once for the farm.** If you both sold the same animal at the same moment, the money came twice. A sold animal also no longer comes back after a lost connection or a fresh copy of the farm.
+- **Building sites have one result:** if you both confirm *Build* or *Remove* at the same site at once, the host's choice counts, and wood, stone and the blueprint come back only once.
+- If the host loads the farm again without saving, an animal the joining player sells right afterwards is no longer lost without its gold.
+
+**Rewards**
+- **Missed stamina potions arrive:** a joining player whose character never had one gets the potions of the town ranks the farm already reached, once.
+- **Spring festival crown for both:** each player gets one, also when the other crown lies in a chest or on the ground.
+
+**Saves and villagers**
+- ***Continue* stays in the co-op lobby** after the host has loaded the shared farm alone once.
+- If the host's game crashes right after a stable was chosen for an animal, the emergency save is now written.
+- A villager could lose the way and stand still for the joining player. One more cause is fixed.
+
+**Tested:** Two linked games ran for two hours under test scripts: 8 day changes, no differences between the two farms, no crashes. In more lab rounds we played most of the fixes one by one, with cut connections and farm copies. A few were checked by automatic tests only. Not on real PCs.
 
 ## 1.0.0-beta16
 

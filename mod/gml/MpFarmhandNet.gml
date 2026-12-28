@@ -153,6 +153,7 @@ function mt_fhn_put(_h, _r) {
     _h.wait = undefined;
     array_push(mt_fh_store(), _en);
     mt_fh_migrated(_en); // S50: her first figure on this farm (from a guest save or a New Game) is kept at once (MpFarmhand.gml)
+    try { mt_owed_ranks(_en, true); } catch (_re) { mp_prog_err("owed_ranks", _re); } // MpOwed.gml
     var _nw2 = global[$ "mp_fhn_news"];
     global.mp_fhn_news = { ep: _h.ep, n: ((_nw2 != undefined && _nw2.ep == _h.ep) ? _nw2.n : 0) + 1 };
     return "";

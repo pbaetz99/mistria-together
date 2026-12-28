@@ -426,23 +426,13 @@ function mt_fest_gather_post(_aq, _pre) {
     mt_fest_set_entry(global.mt_fest, [{ s: _a.last_score, t: _a.last_tier }]);
 }
 
-// The quest's final prize (MpHooks.gml mp_ql_popup_call). Team gather, joiner: the farm's prize came with the host; she gets tier 0
-// (nothing) and the player cosmetics up to the farm's tier, which are hers.
-function mt_fest_grant(_aq, _orig) {
-    var _st = global.mt_fest;
-    var _sp = mt_fest_spec(_st.f);
-    // no verdict came: the host's rule as she has it, if he is here to have taken the prize (else rather twice than never)
-    var _team = (_st.vd != undefined) ? _st.tm : (mt_rule_fest_team() && mp_partner_connected());
-    if (mt_role() != "join" || !_team || _sp == undefined || _sp.kind != "gather" || _aq.quest_name != _sp.q) {
-        return method_call(_orig, [_aq]);
-    }
-    var _a = ARI.ensure_quest_artifact(_sp.key);
-    var _t = _a.last_tier;
-    _a.last_tier = 0;
-    var _r = undefined;
-    try { _r = method_call(_orig, [_aq]); } catch (_e) { _a.last_tier = _t; throw _e; }
-    _a.last_tier = _t;
-    var _rl = QUESTS.get(_sp.q).reward_list;
+// The clothes in the tiers up to _t that this player still has to get, as items; the rule "both get theirs, once" (user 24.12.2026). The game asks every
+// chest and the ground of every place (ari_has_cosmetic_anywhere), where the other's piece lies, and gives none then: we give it, unless this player has
+// it (mp_ql_has_clothes, MpProgress.gml) or had it before, a year ago, and it lies in a chest. That note is a number in the contest's artifact, which
+// travels with her figure and stands in his save. _game: the game's own grant follows and gives what lies nowhere.
+// shortcut: a piece of her own from before the note, unworn in a chest, is taken for the other's, so she gets one more, once.
+function mt_fest_clothes(_q, _a, _t, _game) {
+    var _out = [], _rl = QUESTS.get(_q).reward_list;
     for (var _i = 0; _i < _rl.count(); _i++) {
         var _rw = _rl.get(_i);
         if (_rw.type != QuestRewardType.Tiers) { continue; }
@@ -451,14 +441,33 @@ function mt_fest_grant(_aq, _orig) {
             var _l = _rw.tiers[_j].rewards;
             for (var _k = 0; _k < _l.count(); _k++) {
                 var _x = _l.get(_k);
-                if (_x.type == QuestRewardType.PlayerCosmetic && !ari_has_cosmetic_anywhere(_x.cosmetic)) {
-                    var _it = new LiveItem(ItemId.Cosmetic);
-                    _it.cosmetic = _x.cosmetic;
-                    ARI.give_item(_it);
-                }
+                if (_x.type != QuestRewardType.PlayerCosmetic) { continue; }
+                var _it = new LiveItem(ItemId.Cosmetic), _note = "mt_had_" + string(_x.cosmetic);
+                _it.cosmetic = _x.cosmetic;
+                if (ari_has_cosmetic_anywhere(_x.cosmetic) ? (_a[$ _note] != 1 && !mp_ql_has_clothes(_it)) : !_game) { array_push(_out, _it); }
+                _a[$ _note] = 1;
             }
         }
     }
+    return _out;
+}
+
+// The quest's final prize (MpHooks.gml mp_ql_popup_call). Team gather, joiner: the farm's prize came with the host; she gets tier 0
+// (nothing) and the player cosmetics up to the farm's tier, which are hers.
+function mt_fest_grant(_aq, _orig) {
+    var _st = global.mt_fest;
+    var _sp = mt_fest_spec(_st.f);
+    if (_sp == undefined || _sp.kind != "gather" || _aq.quest_name != _sp.q) { return method_call(_orig, [_aq]); }
+    // no verdict came: the host's rule as she has it, if he is here to have taken the prize (else rather twice than never)
+    var _team = mt_role() == "join" && ((_st.vd != undefined) ? _st.tm : (mt_rule_fest_team() && mp_partner_connected()));
+    var _a = ARI.ensure_quest_artifact(_sp.key);
+    var _t = _a.last_tier;
+    var _wear = mt_fest_clothes(_sp.q, _a, _t, !_team); // before the game's grant: a full bag drops the game's piece at the feet, that is not a missing one
+    if (_team) { _a.last_tier = 0; }
+    var _r = undefined;
+    try { _r = method_call(_orig, [_aq]); } catch (_e) { _a.last_tier = _t; throw _e; }
+    _a.last_tier = _t;
+    for (var _i = 0; _i < array_length(_wear); _i++) { ARI.give_item(_wear[_i]); }
     return _r;
 }
 

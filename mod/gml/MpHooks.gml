@@ -261,6 +261,7 @@ function mp_hook_stable_register(_animal, _move = true) {
 
 function mp_hook_stable_deregister(_animal) {
     mp_hook_dirty("animals");
+    if (mt_role() != "off") { mp_progress_state().dereg[$ string(_animal.idx)] = _animal; } // sold? mp_prog_sales_take looks
     return self.__mp_deregister(_animal);
 }
 

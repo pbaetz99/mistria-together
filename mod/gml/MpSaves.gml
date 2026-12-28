@@ -18,7 +18,14 @@ function mt_save_is_host(_data, _tag, _cache) {
     if (_tag == "save_tag_host") { return true; }
     if (_tag != "save_tag_emergency") { return false; }
     var _d = mt_save_sidecar(_data, _cache);
-    return is_struct(_d) && !mt_save_adopted(_d) && _d[$ "role"] == "host";
+    return is_struct(_d) && !mt_save_adopted(_d) && mt_save_hosted(_d);
+}
+
+// The sidecar of a farm the host shares: last played as host, or alone since (role "off", mt_set_role) with a partner's figure filed on it
+// (fh.mig, mt_fh_migrated). Playing it alone once took it off the Co-op Continue (lab b16-heart 27.12.2026, hz8).
+function mt_save_hosted(_d) {
+    var _m = is_struct(_d[$ "fh"]) ? _d.fh[$ "mig"] : undefined;
+    return _d[$ "role"] == "host" || (is_struct(_m) && struct_names_count(_m) > 0);
 }
 
 // Text key of the tag a Load Game row gets, or undefined for a solo save. _cache: sidecar per farm for this pass.
@@ -31,7 +38,7 @@ function mt_save_tag(_data, _cache) {
     if (_d == undefined) { return undefined; }
     if (_d[$ "temp"] == true) { return "save_tag_temp"; } // her temporary save of a host farm (MpFarmhandTitle.gml)
     if (mt_save_adopted(_d)) { return "save_tag_guest"; }
-    return (_d[$ "role"] == "host") ? "save_tag_host" : undefined;
+    return mt_save_hosted(_d) ? "save_tag_host" : undefined;
 }
 
 // The saves (load_menu_data entries, newest first) that carry the given tag.

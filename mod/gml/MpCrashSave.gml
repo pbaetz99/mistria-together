@@ -30,9 +30,14 @@ function mp_emergency_blocker() {
 // should. A move takes it out of its stable before it places it (AnimalMenu.gml:411), a return from daycare places it before it takes it off the
 // daycare list (DaycareMenu.gml:134), and what the partner did to it while we chose comes on top: fetched by her into one stable and placed by us
 // in another it stands in two stalls with one stable in its own field (review 25.12.2026: saved twice, Stable.gml:647 writes every stall).
+// Closed, the choice is over: the game closes it right after what it ends with has run through (FarmBuildingSelectionMenu.gml:149-156; had that
+// thrown, the game had ended there), an adoption is paid and placed. The menu goes a frame later, the fade it left behind (mp_es_fade, mt_on_menu_closed)
+// still runs for half a second; any other fade is a new one and blocks (lab b16-heart 27.12.2026, no-1 to no-5: the day was gone).
 function mp_emergency_choice_whole() {
     var _sel = ANCHOR.get_menu(Menu.FarmBuildingSelection);
-    if (_sel == undefined || global.mp_scene.go != undefined) { return false; }
+    if (global.mp_scene.go != undefined) { return false; }
+    if (_sel == undefined) { return SCREEN_FADER.active_fade != undefined && SCREEN_FADER.active_fade == global[$ "mp_es_fade"]; }
+    if (_sel.close_requested) { return true; }
     if (_sel.output_building_idx == undefined) { return true; } // Back: nobody acts on it
     if (ANCHOR.get_menu(Menu.Adoption) != undefined) { return false; }
     var _am = ANCHOR.get_menu(Menu.Animal);

@@ -1390,6 +1390,7 @@ function mt_on_menu_opened(_ctx) {
 function mt_on_menu_closed(_ctx) {
     if (!is_struct(_ctx)) { return; }
     mp_hook_menu_closed(_ctx); // MpHooks.gml: marks what the closed menu may have changed
+    if (_ctx[$ "kind"] == Menu.FarmBuildingSelection) { global.mp_es_fade = SCREEN_FADER.active_fade; return; } // MpCrashSave.gml mp_emergency_choice_whole
     if (_ctx[$ "kind"] == Menu.Calendar) { mp_wed_cal_closed(); return; }
     if (_ctx[$ "kind"] != Menu.Settings) { return; }
     var _rt = __mt_runtime();

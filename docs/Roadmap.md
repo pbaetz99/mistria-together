@@ -6,15 +6,15 @@ There are no dates here on purpose. Things are ready when they work for two play
 
 | Step | What it is | State |
 |---|---|---|
-| [Now](#now-100-beta16) | 1.0.0-beta16 | Out, for testing |
-| [Next](#coming-next-in-testing) | The next beta | Being built, not released |
+| [Now](#now-100-beta17) | 1.0.0-beta17 | Out, for testing |
+| [Next](#coming-next-in-testing) | The next beta | Fixes, not released |
 | [Then](#before-100) | 1.0.0 | Needs proof on two real PCs |
 | [Later](#after-100-decided) | After 1.0 | Decided, not started |
 | [Maybe](#ideas-not-decided) | Ideas | Not decided |
 
-## Now: 1.0.0-beta16
+## Now: 1.0.0-beta17
 
-The [current beta](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) works with Fields of Mistria 1.0.9. Mine ladders wait for both of you, heart scenes belong to one player, the stable bell works wherever you are, and two hangs and a crash are fixed.
+The [current beta](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) works with Fields of Mistria 1.0.9. Animal sales, building sites and rewards count once, also when you both click at the same moment.
 
 - Everything it can do: [Features](Features.md)
 - What does not work yet: [Known issues](Known-Issues.md)
@@ -22,11 +22,7 @@ The [current beta](https://github.com/pbaetz99/mistria-together/releases/tag/bet
 
 ## Coming next (in testing)
 
-It is **not released**, and the list can still change.
-
-- If you both click *Build* or *Remove* at a building site in the same moment, only one click counts.
-- A crash right after choosing a stable for an animal writes the emergency save.
-- The co-op lobby offers *Continue* also after the host has played the shared farm alone.
+Fixes for what the tests and your reports show. There is no fixed list yet.
 
 ## Before 1.0.0
 

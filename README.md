@@ -37,7 +37,7 @@ Mistria Together is a co-op mod for **Fields of Mistria**. One player opens thei
   <br><sub>One farmhouse, seen on each player's screen.</sub>
 </p>
 
-> **This is a beta, for testing.** The current version is **1.0.0-beta16** for Fields of Mistria **1.0.9**.
+> **This is a beta, for testing.** The current version is **1.0.0-beta17** for Fields of Mistria **1.0.9**.
 > - Almost everything was tested in our lab: two games on one Linux PC. **That is not the same as two real PCs.**
 > - A player on a real Windows PC has joined, last with beta15. **Windows as the host was never tried on a real PC.**
 > - Both players need the same beta and the same game version.
@@ -94,28 +94,27 @@ Details, who decides what, and how well each part is tested: **[Features](docs/F
 The five most important points. The full list with workarounds: **[Known issues](docs/Known-Issues.md)**.
 
 1. **Windows as the host** and **the update on Windows** were never tried on a real PC.
-2. **Building sites:** if one of you confirms *Build* and the other *Remove* within about half a second, both can happen. Let one of you do it. *A fix is in work.*
-3. **Clearing while disconnected:** a dig site, rock or barrel that you both clear can give its items twice.
-4. **Building while disconnected:** on the same spot only the host's building stays. The joining player gets the cost back, but not animals and furniture.
-5. **Not everything was played with two players:** 96 of 374 quests in full, and parts of the festivals are still open.
+2. **Clearing while disconnected:** a dig site, rock or barrel that you both clear can give its items twice.
+3. **Building while disconnected:** on the same spot only the host's building stays. The joining player gets the cost back, but not animals and furniture.
+4. **Not everything was played with two players:** 96 of 374 quests in full, and parts of the festivals are still open.
 
 ## What is planned
 
 No dates, on purpose. More on the **[Roadmap](docs/Roadmap.md)**.
 
-- **Next beta (being built):** building sites when you both click at once, one more case for the emergency save, *Continue* after the host played alone.
+- **Next betas:** fixes for what the tests and your reports show.
 - **Before 1.0.0:** no new features, only fixes, and a full test on two real PCs with Linux and Windows.
 - **After 1.0.0:** a bigger family life (birth scene, names, a room for each child, village life), romance scenes for the two of you, support for other mods.
 
 ## Latest changes
 
-**1.0.0-beta16:**
+**1.0.0-beta17:**
 
-- Ladders down in the mines wait until you have both used one. The host can switch this off.
-- Heart scenes belong to one player: you see your own, once.
-- The stable bell works for both of you, wherever you are, and *Go there* also leads to the seal rooms.
-- When a menu stops the clock, villagers and animals stand still on both screens.
-- Fixed: two hangs (a death in the mines, going to sleep) and a crash with an open animal or building window.
+- Selling the same animal at the same moment pays once, and a sold animal stays gone.
+- A building site has one result when you both click at once. Material and blueprint come back only once.
+- The joining player gets the stamina potions of town ranks the farm reached earlier.
+- The spring festival crown comes to each of you.
+- *Continue* stays in the co-op lobby after the host played the farm alone.
 
 Two linked games ran for two hours under test scripts: 8 day changes, no differences between the two farms, no crashes. This was in our lab, not on real PCs. All versions: **[Changelog](docs/Changelog.md)**.
 
@@ -127,7 +126,7 @@ Two linked games ran for two hours under test scripts: 8 day changes, no differe
 1. Download `Mistria-Together-Beta-Windows.zip` from the [beta release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel).
 2. Unpack it fully (right-click, *Extract all*).
 3. Double-click `Install-Beta.bat`. If Windows asks whether the file may run, choose *Run anyway*.
-4. Start the game through Steam. The title shows *v1.0.0-beta16* and a *Co-op* button.
+4. Start the game through Steam. The title shows *v1.0.0-beta17* and a *Co-op* button.
 
 ### Linux
 1. Download `Mistria-Together-Beta-Linux.zip` from the [beta release](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel).

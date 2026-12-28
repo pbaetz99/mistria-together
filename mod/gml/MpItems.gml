@@ -589,7 +589,7 @@ function mp_chest_give_apply(_ev, _left = false) {
     }
     if is_string(_bk) {
         if is_real(_ev[$ "bs"]) && (global.mp_bld_off[$ _bk] ?? 0) > _ev.bs { return; } // she took it away again herself since
-        mt_sorter_toast(mt_str("build_back"));
+        mt_sorter_toast(mt_str(array_length(_ev.g) > 0 ? "build_back" : "site_stale")); // no cost: he has it, he removed the site she built on (mp_site_gone)
         mp_bld_empty(_ev, _left);
         _left = _left || CURRENT_LOCATION_ID != LocationId.Farm; // what a full bag cannot take must not drop in her building: the "gone" is next
     }
@@ -597,8 +597,11 @@ function mp_chest_give_apply(_ev, _left = false) {
         var _e = _ev.g[i];
         if !is_array(_e) || array_length(_e) != 2 || !is_string(_e[0]) || !is_real(_e[1]) || floor(_e[1]) != _e[1] || abs(_e[1]) > MP_SLOT_COUNT_MAX { continue; }
         if try_string_to_item_id(_e[0]) == undefined { continue; }
-        if _e[1] > 0 { mp_chest_give(string_to_item_id(_e[0]), _e[1], _left, is_string(_bk)); }
-        else { mp_chest_slot_give_back(_e[0], -_e[1], is_string(_ev[$ "ky"]) ? global.mp_chest_touch[$ _ev.ky] : undefined, _left); } // her craft paid from that slot
+        // What she took out of a box and put back lies in no bag when the take is settled: she owes it, and what a site's box brings her pays that first (mp_site_give).
+        var _was = global.mp_site_owed[$ _e[0]] ?? 0, _sb = _ev[$ "sb"] == true, _n = _e[1] - (_sb ? _was : 0), _owed = 0;
+        if _n > 0 { mp_chest_give(string_to_item_id(_e[0]), _n, _left, is_string(_bk)); }
+        else if _n < 0 { _owed = mp_chest_slot_give_back(_e[0], -_n, is_string(_ev[$ "ky"]) ? global.mp_chest_touch[$ _ev.ky] : undefined, _left); } // her craft paid from that slot
+        global.mp_site_owed[$ _e[0]] = _sb ? _owed : _was + _owed;
     }
 }
 
@@ -642,7 +645,7 @@ function mp_chest_slot_pending(_ev) {
 }
 
 // Joiner: _over of _id she took that the host took too; her craft paid with it gives its results back first, then hand and bag.
-// Whatever else an undone craft took comes back; if the host held that too, his next settlement finds it in her bag.
+// Whatever else an undone craft took comes back; if the host held that too, his next settlement finds it in her bag. Returns what she had no more.
 function mp_chest_slot_give_back(_id, _over, _t, _left = false) {
     var _iid = string_to_item_id(_id);
     var _cr = global.mp_craft_paid[$ string(_iid)];
@@ -668,13 +671,13 @@ function mp_chest_slot_give_back(_id, _over, _t, _left = false) {
         _hand.remove(_h);
         _over -= _h;
     }
-    if _over <= 0 { return; }
+    if _over <= 0 { return 0; }
     var _in = ARI.inventory.item_id_quantity(_iid);
     ARI.inventory.remove(_iid, _over);
-    if _over > _in { mp_chest_ground_take(_iid, _over - _in); }
+    return (_over > _in) ? mp_chest_ground_take(_iid, _over - _in) : 0;
 }
 
-// _n of _iid off the ground here, from stacks only this player has: what an undone craft gave back to her full bag (mp_chest_give).
+// _n of _iid off the ground here, from stacks only this player has: what an undone craft gave back to her full bag (mp_chest_give). Returns what was not there.
 function mp_chest_ground_take(_iid, _n) {
     with obj_item {
         if self[$ "mp_gid"] != undefined || self.item_id != _iid { continue; }
@@ -688,6 +691,7 @@ function mp_chest_ground_take(_iid, _n) {
         while (_n > 0 && !_s.is_empty()) { _s.pop(); _n--; }
         if _s.is_empty() { _l.remove(i); }
     }
+    return _n;
 }
 
 // Both harvested the same crop before hearing of the other (lab 06.12.2026: one tomato with count 1 gave two). The host wins, as with a
@@ -697,10 +701,13 @@ function mp_chest_ground_take(_iid, _n) {
 #macro MP_HARVEST_RADIUS 64 // drops scatter up to ~50 px from a bush (lab 07.12.2026: 50.6)
 #macro MP_HARVEST_BUNDLE_MAX 8 // most items of one breakable or rock the race gives back (a bundle is random, her count is unknown to the host)
 #macro MP_HARVEST_BLD_MAX 200 // most stacks of one removed building: its materials, its blueprint, every slot of the chests in it
-global.mp_harvest_cut  = {};  // host: own crop removals, mp_harvest_key -> { t, s, h }: time, h: a plant picked by hand, s: the number of the event that tells her of it, until she has heard it
+#macro MP_HARVEST_SITE_RADIUS 96 // a building site's box drops where it stands, up to 51 px from the site's middle, and scatters 30 (blueprints.toml, drop_item.gml)
+global.mp_site_owed    = {};  // joiner: item -> how many of it the settlements of a chest or a site did not find at hers (mp_chest_give_apply)
+global.mp_harvest_cut  = {};  // host: own crop removals, mp_harvest_key -> { t, s, h }: time, h: a plant picked by hand, s: the number of the event that tells her of it, until she has heard it; m: see mp_site_note
 global.mp_harvest_hand = {};  // mp_harvest_key of a ripe plant this player just picked -> true, until the scan sends it (mp_harvest_by_hand)
-global.mp_harvest_drop = [];  // host: the partner's recent drops, { g, x, y, id, t, r, loc, di } (r: the room, mp_harvest_key)
-global.mp_harvest_void = [];  // host: contested crops whose partner drops still come, { x, y, id, t, n, r }
+global.mp_harvest_drop = [];  // host: the partner's recent drops, { g, x, y, id, t, r, loc, di, c } (r: the room, mp_harvest_key; c: items in the stack)
+global.mp_harvest_void = [];  // host: contested crops whose partner drops still come, { x, y, id, t, n, r }; b: larger stacks too; site: n counts items, not stacks (mp_site_void)
+global.mp_site_lost    = {};  // host: mp_harvest_key of the corner of a site he took first -> true, until her building on it comes (mp_site_gone)
 // The mine: loot there is each one's (E2, MpManager.gml mp_tick runs no item scan there), so her drops never reach the host and the race
 // turns round: the joiner notes her own break and gives back her own bundle when the host's "gone" says he broke it too (GM-W05, lab 13).
 #macro MP_HARVEST_FRESH_STEPS 180 // a stack made within ~3 s (obj_item wait_time starts at -50 and counts steps, obj_item.gml:51,218)
@@ -731,13 +738,16 @@ function mp_harvest_heard(_ack) {
     var _ks = struct_get_names(global.mp_harvest_cut);
     for (var _i = 0; _i < array_length(_ks); _i++) {
         var _c = global.mp_harvest_cut[$ _ks[_i]];
-        if _c.s != undefined && _c.s <= _ack { global.mp_harvest_cut[$ _ks[_i]] = { t: current_time(), s: undefined, h: true }; }
+        if _c.s != undefined && _c.s <= _ack { global.mp_harvest_cut[$ _ks[_i]] = { t: current_time(), s: undefined, h: true, m: _c[$ "m"] }; }
         else if _c.s == undefined && current_time() - _c.t > MP_HARVEST_RACE_MS { struct_remove(global.mp_harvest_cut, _ks[_i]); } // runs with every state of hers: only what counts stays
     }
 }
 
 // _s: the number of our event for it when it was picked by hand, else undefined.
 function mp_harvest_note(_p, _s = undefined) {
+    // a building site one removed and the other removed or built on gave its material and blueprint twice too (lab b16-heart 27.12.2026, pl-6 to pl-8)
+    var _site = mp_site_of(_p[$ "node"]);
+    if _site != undefined { mp_site_note_put(GRID, "b" + string(_p.cx) + ":" + string(_p.cy), _site); return; }
     var _cat = object_id_to_object_category(_p.oid);
     // a dug site is the same race (GM-W09), so is a barrel, crate or rock (GM-W05: Slash.gml:44, Pick.gml:171 drop their bundle once for whoever breaks it)
     var _mine = CURRENT_LOCATION_ID == LocationId.Dungeon; // there the joiner runs the race (above)
@@ -825,9 +835,12 @@ function mp_harvest_note_drop(_ev, _inst, _grid = undefined) {
     var _v = global.mp_harvest_void;
     while array_length(_v) > 0 && current_time() - _v[0].t > MP_HARVEST_RACE_MS { array_delete(_v, 0, 1); }
     for (var _i = 0; _i < array_length(_v); _i++) {
-        if _v[_i].r != _r || (!_one && _v[_i][$ "b"] != true) || (_v[_i].id != undefined && _v[_i].id != _id) || point_distance(_v[_i].x, _v[_i].y, _ev.x, _ev.y) > MP_HARVEST_RADIUS { continue; }
-        _v[_i].n -= 1; // only as many as that crop yields: a neighbour she harvests next is hers
-        if _v[_i].n <= 0 { array_delete(_v, _i, 1); }
+        var _site = _v[_i][$ "site"] == true;
+        if _v[_i].r != _r || (!_one && _v[_i][$ "b"] != true) || (_v[_i].id != undefined && _v[_i].id != _id) || point_distance(_v[_i].x, _v[_i].y, _ev.x, _ev.y) > (_site ? MP_HARVEST_SITE_RADIUS : MP_HARVEST_RADIUS) { continue; }
+        var _rest = _v[_i].n - (_site ? array_length(_ev.its) : 1); // only as many as that crop yields: a neighbour she harvests next is hers
+        _v[_i].n = _rest;
+        if _rest <= 0 { array_delete(_v, _i, 1); }
+        if _rest < 0 { mp_site_give([[_id, -_rest]]); } // a larger stack of her own
         mp_harvest_void_drop(_ev, _inst);
         show_debug_message("[MT] voided the partner's drop of a crop both harvested");
         return true;
@@ -835,9 +848,7 @@ function mp_harvest_note_drop(_ev, _inst, _grid = undefined) {
     var _l = global.mp_harvest_drop;
     while array_length(_l) > 0 && current_time() - _l[0].t > MP_HARVEST_RACE_MS { array_delete(_l, 0, 1); }
     for (var _i = array_length(_l) - 1; _i >= 0; _i--) { if _l[_i].g == _ev[$ "was"] { array_delete(_l, _i, 1); } } // it bounced: one drop, not two
-    var _d = { g: _ev.g, x: _ev.x, y: _ev.y, id: _id, t: current_time(), r: _r, loc: _ev[$ "loc"], di: _ev[$ "di"] };
-    if !_one { _d.m = true; } // a larger stack: only a removed building takes it back
-    array_push(_l, _d);
+    array_push(_l, { g: _ev.g, x: _ev.x, y: _ev.y, id: _id, t: current_time(), r: _r, loc: _ev[$ "loc"], di: _ev[$ "di"], c: array_length(_ev.its) });
     return false;
 }
 
@@ -906,7 +917,7 @@ function mp_harvest_race(_k, _oid, _px, _py, _hv = false, _grid = undefined) {
     var _n = 0;
     for (var _i = array_length(_l) - 1; _i >= 0; _i--) {
         var _d = _l[_i];
-        if _n >= _yield || _d.r != _r || (_d[$ "m"] == true && !_bld) || (_name != undefined && _d.id != _name) || point_distance(_d.x, _d.y, _px, _py) > MP_HARVEST_RADIUS { continue; }
+        if _n >= _yield || _d.r != _r || (_d.c > 1 && !_bld) || (_name != undefined && _d.id != _name) || point_distance(_d.x, _d.y, _px, _py) > MP_HARVEST_RADIUS { continue; }
         var _found = false;
         if _grid == GRID { with obj_item { if self[$ "mp_gid"] == _d.g { instance_destroy(); _found = true; } } }
         for (var _j = _grid.lost_items.count() - 1; _j >= 0; _j--) { if mp_lost_gid(_grid.lost_items.get(_j)) == _d.g { _grid.lost_items.remove(_j); _found = true; } }
@@ -930,4 +941,129 @@ function mp_harvest_race(_k, _oid, _px, _py, _hv = false, _grid = undefined) {
     }
     show_debug_message("[MT] both harvested the crop at " + _k + "; voided " + string(_n) + " of the partner's drops");
     return true;
+}
+
+// ---- a building site both act on before hearing of the other: the host's Build or Remove counts, once. What came out of it at hers goes back by item and
+// count: she says what lay in her box, so nothing else she drops there is touched. What she changed in that box since is settled with her (mp_site_slot_late).
+
+// _n is the box of a building site: the site's corner cell (tx, ty), its middle in px (x, y), what Build takes (cost: item -> count), its blueprint (bp).
+function mp_site_of(_n) {
+    if _n == undefined || _n[$ "building_box"] != true { return undefined; }
+    var _tx = _n.blueprint_top_left_x, _ty = _n.blueprint_top_left_y, _p = BLUEPRINT_PROTOTYPES[_n.blueprint_id], _cost = {};
+    var _ks = struct_get_names(_p.turn_in_box_recipe);
+    for (var _i = 0; _i < array_length(_ks); _i++) { _cost[$ item_id_to_string(real(_ks[_i]))] = _p.turn_in_box_recipe[$ _ks[_i]]; } // keys are item ids (Blueprints.gml)
+    return { tx: _tx, ty: _ty, x: (_tx + _p.size.x / 2) * 8, y: (_ty + _p.size.y / 2) * 8, cost: _cost, bp: _n[$ "blueprint_spawner"] };
+}
+
+// The "gone" _gv of a site's box _p gets bl: a building stands on that corner now, it was built and not removed; bx: what lay in the box before (item -> count).
+function mp_site_mark(_gv, _p) {
+    var _s = mp_site_of(_p[$ "node"]);
+    if _s == undefined { return; }
+    var _oid = GRID.node_object_id[GRID.node_index_for_cell(_s.tx, _s.ty)];
+    _gv.bl = _oid != undefined && object_id_to_object_category(_oid) == ObjectCategory.Building;
+    _gv.bx = mp_site_count(global.mp_chest_prev[$ string(_p.tlx) + ":" + string(_p.tly)] ?? []);
+}
+
+function mp_site_count(_sigs) {
+    var _n = {};
+    for (var _i = 0; _i < array_length(_sigs); _i++) {
+        var _sl = json_parse(_sigs[_i]), _id = mp_slot_item_id(_sl);
+        if _id != undefined { _n[$ _id] = (_n[$ _id] ?? 0) + _sl.count; }
+    }
+    return _n;
+}
+
+// Host: notes among his harvests, just told her with our last event. "b" and a box's cell: a site he took (mp_site_of); "l" and a corner: her building he
+// refused (mp_bld_back). Undefined once she has heard of it and what she did before that is in.
+function mp_site_note_put(_grid, _k, _m) {
+    if mp_is_host() { global.mp_harvest_cut[$ mp_harvest_key(_grid, _k)] = { t: current_time(), s: global.mp_ev_seq, h: true, m: _m }; }
+}
+
+function mp_site_note(_grid, _k) {
+    var _c = global.mp_harvest_cut[$ mp_harvest_key(_grid, _k)];
+    return (_c == undefined || (_c.s == undefined && current_time() - _c.t > MP_HARVEST_RACE_MS)) ? undefined : _c.m;
+}
+
+// Host: _g ([item, count] each) that the game dropped at hers around px _x, _y is his already. Her stacks go, lying here (her drop can come a scan before
+// the "gone") or still to come (mp_harvest_note_drop); any stack of that item will do, what one held too much she gets back.
+function mp_site_void(_grid, _x, _y, _g) {
+    var _r = mp_harvest_key(_grid, ""), _l = global.mp_harvest_drop;
+    for (var _i = 0; _i < array_length(_g); _i++) {
+        var _id = _g[_i][0], _n = _g[_i][1];
+        for (var _j = array_length(_l) - 1; _j >= 0 && _n > 0; _j--) {
+            var _d = _l[_j], _inst = undefined, _lies = false;
+            if _d.id != _id || _d.r != _r || current_time() - _d.t > MP_HARVEST_RACE_MS || point_distance(_d.x, _d.y, _x, _y) > MP_HARVEST_SITE_RADIUS { continue; }
+            if _grid == GRID { with obj_item { if self[$ "mp_gid"] == _d.g { _inst = self; _lies = true; } } }
+            for (var _q = _grid.lost_items.count() - 1; _q >= 0; _q--) { if mp_lost_gid(_grid.lost_items.get(_q)) == _d.g { _grid.lost_items.remove(_q); _lies = true; } }
+            if !_lies { continue; } // picked up since
+            if is_struct(global.mp_items_prev) { struct_remove(global.mp_items_prev, _d.g); }
+            mp_harvest_void_drop(_d, _inst);
+            array_delete(_l, _j, 1);
+            _n -= _d.c;
+        }
+        if _n < 0 { mp_site_give([[_id, -_n]]); }
+        if _n > 0 { array_push(global.mp_harvest_void, { x: _x, y: _y, id: _id, t: current_time(), n: _n, r: _r, b: true, site: true }); }
+    }
+}
+
+// Host: her "gone" of a site's box. _box: his; undefined: he took that site first, then all that came out at hers goes back, and a building of hers comes right
+// behind and cannot stay unless his stands there (mp_bld_back). Else what his box has more (put in before she heard) goes to her, she may owe it from a slot both changed; what it has less he took out.
+function mp_site_gone(_grid, _ev, _box) {
+    var _k = "b" + string(_ev.cx) + ":" + string(_ev.cy), _s = (_box == undefined) ? mp_site_note(_grid, _k) : mp_site_of(_box);
+    if !mp_is_host() || _s == undefined || !is_struct(_ev[$ "bx"]) { return; }
+    struct_remove(global.mp_harvest_cut, mp_harvest_key(_grid, _k));
+    var _his = (_box == undefined) ? {} : mp_site_count(mp_inventory_sigs(_box.inventory)), _ids = struct_get_names(_his), _hers = struct_get_names(_ev.bx), _g = [];
+    for (var _i = 0; _i < array_length(_hers); _i++) { if _his[$ _hers[_i]] == undefined { array_push(_ids, _hers[_i]); } }
+    for (var _i = 0; _i < array_length(_ids); _i++) {
+        var _id = _ids[_i], _iid = try_string_to_item_id(_id), _n = _ev.bx[$ _id] ?? 0;
+        if _iid == undefined || !is_real(_n) || floor(_n) != _n || _n < 0 { continue; }
+        var _more = (_his[$ _id] ?? 0) - _n;
+        if _more > 0 { mp_site_give([[_id, _more]]); }
+        if _more >= 0 { continue; }
+        var _out = min(-_more, max(0, _n - (_ev[$ "bl"] == true ? (_s.cost[$ _id] ?? 0) : 0))); // from what fell out at hers, the rest is in his bag
+        array_push(_g, [_id, _out]);
+        if _box != undefined && -_more > _out { ARI.inventory.remove(_iid, -_more - _out); }
+    }
+    if _box == undefined {
+        if _ev[$ "bl"] == true { global.mp_site_lost[$ mp_harvest_key(_grid, string(_s.tx) + ":" + string(_s.ty))] = true; }
+        else if is_string(_s.bp) { array_push(_g, [_s.bp, 1]); }
+    }
+    mp_site_void(_grid, _s.x, _s.y, _g);
+}
+
+// Host: her building _obj stands on such a site. Once: the next one on that corner is an ordinary one.
+function mp_site_lost_take(_grid, _obj) {
+    var _k = mp_harvest_key(_grid, string(_obj.top_left_x) + ":" + string(_obj.top_left_y));
+    var _lost = global.mp_site_lost[$ _k] == true;
+    struct_remove(global.mp_site_lost, _k);
+    return _lost;
+}
+
+// Host: her "gone" of a building he had refused; true: she took it away before she heard. It never stood here, and what the game gave her for it is his already.
+function mp_site_refused(_grid, _ev) {
+    var _k = "l" + string(_ev.cx) + ":" + string(_ev.cy), _m = mp_site_note(_grid, _k);
+    if _m == undefined || _m.oid != _ev[$ "oid"] { return false; }
+    struct_remove(global.mp_harvest_cut, mp_harvest_key(_grid, _k));
+    mp_site_void(_grid, _m.x, _m.y, _m.g);
+    return true;
+}
+
+// Host: her change of a slot of a site's box he has emptied by his own Build or Remove (link down: she filled it meanwhile). It counts on top of what his
+// box held, and her box is gone or goes back whole (mp_site_gone): her own part is settled with her now, as in a chest race (mp_chest_slot_race).
+function mp_site_slot_late(_grid, _ev) {
+    if mp_site_note(_grid, "b" + string(_ev[$ "tx"]) + ":" + string(_ev[$ "ty"])) == undefined || !is_string(_ev[$ "fr"]) { return; }
+    var _f = json_parse(_ev.fr);
+    if !mp_cslot_ok(_f) || !mp_cslot_ok(_ev[$ "sl"]) { return; }
+    var _fi = mp_slot_item_id(_f), _si = mp_slot_item_id(_ev.sl), _g = [];
+    if _fi == _si { if _fi != undefined && _ev.sl.count != _f.count { array_push(_g, [_fi, _ev.sl.count - _f.count]); } }
+    else {
+        if _fi != undefined { array_push(_g, [_fi, -_f.count]); }
+        if _si != undefined { array_push(_g, [_si, _ev.sl.count]); }
+    }
+    if array_length(_g) > 0 { mp_site_give(_g, mt_sorter_key(_ev[$ "loc"], _ev[$ "di"], _ev.tx, _ev.ty) + ":" + string(_ev.si)); }
+}
+
+// Host: a settlement of a site with her, _g as in mp_chest_give_apply (sb: it pays what she owes first).
+function mp_site_give(_g, _ky = undefined) {
+    mp_emit_event({ k: "cgive", g: _g, ky: _ky, sb: true, cid: global.mp_ev_session + "." + string(global.mp_ev_seq + 1) });
 }

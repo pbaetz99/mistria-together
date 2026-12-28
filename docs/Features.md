@@ -2,7 +2,7 @@
 
 # Features
 
-Everything Mistria Together does in **1.0.0-beta16**, area by area. What does not work yet is on the [Known issues](Known-Issues.md) page.
+Everything Mistria Together does in **1.0.0-beta17**, area by area. What does not work yet is on the [Known issues](Known-Issues.md) page.
 
 **Jump to:** [Joining](#joining-and-connection) · [Lobby and rules](#lobby-and-farm-rules) · [Fields and nature](#fields-and-nature) · [Buildings and home](#buildings-furniture-and-home) · [Chests and items](#chests-and-items) · [Money and shops](#money-shops-and-machines) · [Animals and pets](#animals-and-pets) · [Fishing and bugs](#fishing-and-bugs) · [Mines](#mines) · [Museum and seals](#museum-and-seals) · [Time and sleep](#time-sleep-and-weather) · [Villagers](#villagers-hearts-and-romance) · [Story and quests](#story-scenes-and-quests) · [Festivals](#festivals) · [Marriage](#marriage-between-the-two-players) · [Children](#children) · [Partner on screen](#your-partner-on-screen) · [Map and title](#map-and-title-screen) · [Saves](#saves-and-characters) · [Updates](#updates-and-reports) · [For creators](#for-creators)
 
@@ -118,7 +118,7 @@ All rules were switched on and off in a running lab session. We did not replay t
 **Limits**
 
 - If you put different buildings on the same spot while the connection is down, only the host's stays.
-- If one of you confirms *Build* and the other *Remove* at a building site within about half a second, both can happen.
+- If you both confirm *Build* or *Remove* at the same building site at once, the host's choice counts.
 - As in the solo game, a building with animals in it cannot be removed.
 
 ## Chests and items
@@ -145,7 +145,7 @@ All rules were switched on and off in a running lab session. We did not replay t
 | Feature | What you get | Who decides | Status |
 |---|---|---|---|
 | One purse | Shared gold and shared renown. | Host | Works |
-| Town rank rewards | The gold purse and the furniture come once per farm, to the host. Clothes and the stamina potion go to both of you. | Host | Works |
+| Town rank rewards | The gold purse and the furniture come once per farm, to the host. Clothes and the stamina potion go to both of you. A new joining player gets the potions of earlier ranks once. | Host | Works |
 | Shipping bin | One bin for both. It pays once, and you both see the summary. | Host | Works |
 | Shops, inn, market | The same goods for both. | Host | Works |
 | Lost and found | One shared box. | Host | Works, lightly tested |
@@ -157,7 +157,7 @@ All rules were switched on and off in a running lab session. We did not replay t
 
 | Feature | What you get | Who decides | Status |
 |---|---|---|---|
-| Buy, sell, adopt, move | The same animals for both. If you both take the last place, one of you gets the money back. | Host settles ties | Works |
+| Buy, sell, adopt, move | The same animals for both. If you both take the last place, one of you gets the money back. If you both sell the same animal, it pays once. | Host settles ties | Works |
 | Petting, feeding, hearts | Count once, whoever does it. | Host | Works |
 | Eggs, milk, wool | Wait in the barn. Whoever picks them up keeps them. | Host | Works |
 | Breeding and hatching | Births and chicks are the same for both. You both see the naming window. | Host | Works |
@@ -275,7 +275,7 @@ If your partner is not connected, nobody waits, and you can sleep alone.
 
 | Feature | What you get | Who decides | Status |
 |---|---|---|---|
-| Spring and harvest festival | You both take part in the gathering contest. | Host counts the points | Works |
+| Spring and harvest festival | You both take part in the gathering contest. In spring each of you can win the crown. | Host counts the points | Works |
 | Winter animal show | You each bring your own animals. | Host counts the points | Works |
 | Against each other | The better score keeps the place and the prize. In a tie you both do. | Host rule | Works |
 | As a team | One entry for the farm. The prize comes once. | Host rule | Works, lightly tested |
@@ -380,7 +380,7 @@ More in [Updates](Updates.md).
 
 | Feature | What you get | Status |
 |---|---|---|
-| [Extension Kit](Extension-Kit.md) and [Studio](Extension-Kit-Studio.md) | Build your own places, villagers, dialogues and quests. | Partly: experimental, made for the older 5.5, not part of the beta download, not checked with beta16 |
+| [Extension Kit](Extension-Kit.md) and [Studio](Extension-Kit-Studio.md) | Build your own places, villagers, dialogues and quests. | Partly: experimental, made for the older 5.5, not part of the beta download, not checked with beta17 |
 | Own pictures | Put your own clothes or body pictures in a folder. If you are the host, they are sent to your partner. | Partly: not played with two players on game 1.0.9, never built on a real Windows PC |
 | Other mods next to this one | Not synced. A mod that adds items, objects, places or shops must be on both PCs, or co-op does not start. | Not yet |
 

@@ -1,7 +1,7 @@
 {
     "name": "Multiplayer",
     "author": "Mistria Together",
-    "version": "1.0.0-beta16",
+    "version": "1.0.0-beta17",
     "minInstallerVersion": "0.18.0",
     "manifestVersion": 1,
     "requires_hooks": [

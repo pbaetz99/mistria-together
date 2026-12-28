@@ -6,7 +6,7 @@
 
 # Playing together
 
-For the 1.0 beta (1.0.0-beta16). New here? [Install](Installation.md) it on both PCs first.
+For the 1.0 beta (1.0.0-beta17). New here? [Install](Installation.md) it on both PCs first.
 
 On this page: [Host and joining player](#host-and-joining-player) · [Start a session](#start-a-session) · [Invite over Steam](#invite-over-steam) · [Join with a code](#join-with-a-code) · [Join by address](#join-by-address-home-network-or-vpn) · [Keys](#keys) · [Sleeping](#sleeping-and-waking-up) · [Story scenes](#story-scenes) · [In the mines](#in-the-mines) · [Lost connection](#when-the-connection-drops) · [Closing the farm](#closing-the-farm)
 
@@ -28,7 +28,7 @@ Everything starts with the **Co-op** button on the title screen.
 2. **Joining player:** accept the Steam invitation, or *Co-op* > *Join a farm*, which may ask for the host's invite code.
 3. **Joining player:** press *I'm ready* in the lobby. If the host changes a rule after that, a note appears; look at *Rules* and press *I'm ready* again.
 4. **Host:** press *Start game* and choose:
-   - **Continue** loads your co-op farm. If you host several, you pick one. It can be missing after you played the farm alone; use *Load Game* then.
+   - **Continue** loads your co-op farm. If you host several, you pick one.
    - **New Game** starts a new shared farm. The host picks the farm name.
    - **Load Game** picks a save.
 5. The joining player's game follows by itself. The first time on a farm it opens character creation; later your character comes from the host's save.

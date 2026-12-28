@@ -2,7 +2,7 @@
 
 # FAQ
 
-Short answers for the 1.0 beta (1.0.0-beta16).
+Short answers for the 1.0 beta (1.0.0-beta17).
 
 ## Getting started
 

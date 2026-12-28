@@ -406,7 +406,11 @@ function mt_fht_ask_answer(_i) {
         show_debug_message("[MT] figure: the host gave a stored figure to a new key");
         return;
     }
-    if (_a[$ "bad"] == true) { mt_fh_keep_bad(); } // the damaged figure is kept once beside the file before hers replaces it
+    if (_a[$ "bad"] == true) {
+        mt_fh_keep_bad(); // the damaged figure is kept once beside the file before hers replaces it
+        var _en = mt_fhn_entry(_a.key);
+        if (_en != undefined) { _en.rk = _en[$ "rk"] ?? (_en[$ "on"] ?? 0); } // the old figure may have had its rank potions and nobody can tell: none twice (mt_owed_ranks)
+    }
     if (!is_struct(global[$ "mp_fht_said_new"])) { global.mp_fht_said_new = {}; }
     global.mp_fht_said_new[$ _a.key] = true;
 }

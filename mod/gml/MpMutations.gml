@@ -388,6 +388,7 @@ function mp_scan_grid(_force = false) {
             var p = prev_nodes[$ k];
             var _gv = { k: "gone", cx: p.cx, cy: p.cy, oid: p.oid };
             if mp_harvest_hand_take(string(p.tlx) + ":" + string(p.tly)) { _gv.hv = true; } // picked by hand (MpItems.gml mp_harvest_race)
+            mp_site_mark(_gv, p); // a building site's box (MpItems.gml mp_site_gone)
             mp_emit_event(_gv);
             mp_bld_note_off(p);
             mp_harvest_note(p, _gv[$ "hv"] == true ? global.mp_ev_seq : undefined);
@@ -646,6 +647,8 @@ function mp_events_reset() {
     global.mp_ev_cut        = false;
     global.mp_ev_acked      = undefined;
     global.mp_harvest_cut   = {}; // its event numbers are the old stream's
+    global.mp_site_lost     = {};
+    global.mp_site_owed     = {};
     global.mp_bld_off       = {}; // so are these
     global.mp_dyn_alias     = {};
     global.mp_trim_until    = 0;
@@ -1856,9 +1859,12 @@ function mp_bld_back(_ev) {
     var _g = [[item_id_to_string(_bps[_v]), 1]];
     var _rec = BLUEPRINT_PROTOTYPES[ITEM_PROTOTYPES[_bps[_v]].blueprint.blueprint].turn_in_box_recipe, _ks = struct_get_names(_rec);
     for (var _i = 0; _i < array_length(_ks); _i++) { array_push(_g, [item_id_to_string(real(_ks[_i])), _rec[$ _ks[_i]]]); } // keys are item ids (Blueprints.gml)
-    mp_emit_event({ k: "cgive", g: _g, bk: string(_ev.obj.top_left_x) + ":" + string(_ev.obj.top_left_y), bs: _ev.s,
+    var _nc = _ev[$ "nc"] == true; // the cost is with the host
+    mp_emit_event({ k: "cgive", g: _nc ? [] : _g, bk: string(_ev.obj.top_left_x) + ":" + string(_ev.obj.top_left_y), bs: _ev.s,
         bd: is_struct(_ev[$ "dyn"]) ? _ev.dyn[$ "dyn_index"] : undefined, cid: global.mp_ev_session + "." + string(global.mp_ev_seq + 1) });
     mp_emit_event({ k: "gone", cx: _ev.obj.top_left_x, cy: _ev.obj.top_left_y, oid: _oid, loc: _ev.loc, nb: true, bs: _ev.s });
+    var _sz = NODE_PROTOTYPES[_oid].size; // has she taken that building away again, its cost goes back (MpItems.gml mp_site_refused)
+    if _nc { mp_site_note_put(GRIDS[LocationId.Farm], "l" + string(_ev.obj.top_left_x) + ":" + string(_ev.obj.top_left_y), { oid: _oid, x: (_ev.obj.top_left_x + _sz.x / 2) * 8, y: (_ev.obj.top_left_y + _sz.y / 2) * 8, g: _g }); }
 }
 
 // The room a node stands in: a chest on a table or the feeder on its platform sits in a child grid.
@@ -2084,7 +2090,13 @@ function mp_apply_event(grid, ev, is_current) {
 
     if ev[$ "oid"] != undefined && ev.oid == ObjectId.TurnInBox {
         var tni = grid.try_node_index_for_cell(ev[$ "cx"] ?? ev.tx, ev[$ "cy"] ?? ev.ty);
-        if tni == undefined || grid.node_parent[tni] == undefined || grid.node_parent[tni][$ "building_box"] != true { return false; }
+        var _box = (tni == undefined) ? undefined : grid.node_parent[tni];
+        if _box != undefined && _box[$ "building_box"] != true { _box = undefined; }
+        if kind == "gone" { mp_site_gone(grid, ev, _box); } // MpItems.gml
+        if _box == undefined {
+            if kind == "cslot" { mp_site_slot_late(grid, ev); } // his Build or Remove took that box first
+            return false;
+        }
     }
 
     if kind == "rspawn" || kind == "rgone" || kind == "csub" { return mp_housing_apply(grid, ev, is_current); } // MpHousing.gml
@@ -2108,6 +2120,7 @@ function mp_apply_event(grid, ev, is_current) {
     if kind == "gone" {
         var ni = grid.try_node_index_for_cell(ev.cx, ev.cy);
         if ni == undefined { return false; }
+        if mp_site_refused(grid, ev) { return false; } // her building that never stood here (MpItems.gml)
         if grid.node_object_id[ni] == undefined {
             mt_fspawn_wait_drop(grid, ev[$ "oid"]); // the partner took away what still waits here (mt_fspawn_wait_tick)
             // a building both removed: also when he has left the farm since (MpItems.gml mp_harvest_note)
@@ -2170,6 +2183,7 @@ function mp_apply_event(grid, ev, is_current) {
         if DYNAMIC_GRIDS == undefined { return false; }
         var _hers = is_struct(ev[$ "dyn"]) ? ev.dyn[$ "dyn_index"] : undefined;
         if _hers != undefined { struct_remove(global.mp_dyn_alias, string(_hers)); } // a new building of hers: the number is its own again
+        if mp_site_lost_take(grid, ev.obj) { ev.nc = true; } // built on a site he took first (MpItems.gml)
         if grid.node_object_id[ni] != undefined {
             // Already standing (a replay after a copy, or both built it) is fine; anything else in its place means the farms differ.
             var _st = grid.node_parent[ni];
@@ -2177,6 +2191,7 @@ function mp_apply_event(grid, ev, is_current) {
             else if _hers != undefined && !global.mp_ev_replay { mp_dyn_same(_st, _hers); }
             return false;
         }
+        if ev[$ "nc"] == true { mp_bld_back(ev); return false; }
         try {
 
             var _made = undefined;

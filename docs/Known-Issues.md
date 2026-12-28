@@ -2,7 +2,7 @@
 
 # Known issues
 
-What does not work yet, or only partly, in **1.0.0-beta16**. *In work* means: a fix is planned for the next beta. It is not in your game yet.
+What does not work yet, or only partly, in **1.0.0-beta17**.
 
 **The most important one:** almost everything was tested in our lab, with two games on one Linux PC. That is not the same as two real PCs. **Back up your saves first.**
 
@@ -14,14 +14,14 @@ Many of these need a lost connection. **If "Reconnecting..." shows, keep your th
 
 | Problem | What you can do | Fix |
 |---|---|---|
-| Building site: one of you confirms *Build*, the other clicks *Remove* within about half a second. Both can happen: the building stands, and the material and the blueprint come back too. If you both click *Remove* at once, they can come back twice. | Let one of you do it. | In work for the next beta |
 | You both press Buy at the same moment and the shared gold is only enough for one: both of you get the goods. The missing gold is taken from what the joining player earns next, and a message says so. | Buy one after the other when gold is short. | None planned |
 | You both build on the same spot while disconnected: the host's building stays. The joining player gets the blueprint, the material and what was stored inside back, but not the animals, furniture and chests. | Build while you are connected. | None planned |
 | You both clear the same dig site, rock or barrel while disconnected: the items can come twice. A monster you both kill then counts twice for a quest. | Nothing to do. We chose doubled over lost. | None planned for the next beta |
 | You buy a house upgrade or a farm expansion: the recipe scroll and the part lie on the ground, and your partner can take them. If you both buy the expansion at once, there is only one scroll. | Pick them up right away. | None yet |
-| You both sell the same animal at the same moment: the money can come twice. We know this from the code and have not played it. | Let one of you sell the animals. | In work for the next beta |
-| You sell an animal, and the joining player joins again on the same day: the animal can be back. We have not played this either. | After a sale, join again only on the next day. | In work for the next beta |
 | The host's box for town rank rewards is full: the host's own potion or clothes land on the ground in town, and the joining player can pick them up. | The host empties the box before the next rank. | None yet |
+| The barn is full, the host loads the farm again without saving, and the new copy never reaches the joining player: an animal the joining player buys in that time can be lost with its price. | Join again before you buy animals. Very rare. | None yet |
+| The joining player buys and sells an animal while a copy of the farm is on its way: the price is paid, but the sale does not count. | Wait until the farm has loaded. | None yet |
+| A joining player whose character ever had a stamina potion gets no missed ones from earlier town ranks. | Nothing to do. We chose this so that none is given twice. | None planned |
 | A quest reward missed before beta14, or a seal crystal lost in beta12 or earlier, does not come back. | – | None planned |
 
 ## Something gets stuck
@@ -30,8 +30,6 @@ Many of these need a lost connection. **If "Reconnecting..." shows, keep your th
 
 | Problem | What you can do | Fix |
 |---|---|---|
-| The host's game crashes within a second after a stable was chosen for an animal (buying, moving or fetching it from daycare): no emergency save is written. | Nothing to do. It is a very short moment. | In work for the next beta |
-| After the host has loaded the shared farm alone once, the co-op lobby no longer offers *Continue*. | Choose *Load Game* and pick the farm there. | In work for the next beta |
 | The joining player's game closes before its first save: the intro and character creation play again. | Play through them. We saw this twice; when we checked, the character came back afterwards. | None yet |
 | After three wrong invite codes, even the right one is refused. | Restart the game, then enter the right code. | None yet |
 | After about a minute without a connection, the joining player is sent back to the title. | Join again. The farm is kept. | Works as intended |
@@ -46,6 +44,7 @@ Many of these need a lost connection. **If "Reconnecting..." shows, keep your th
 | If the joining player stands close to the host during a harvest, the crop can land in the joining player's bag. Nothing is lost. | None yet |
 | Items one of you drops on the floor of the second house do not show for the other. They stay there for the player who dropped them. | None yet |
 | The joining player's own museum donations are missing on their page at the end of the day. The renown still counts. | None yet |
+| After the host visits a place, a villager there can stand still for the joining player until the next step of their day. | None yet |
 | On the day you join, a villager can wear yesterday's outfit. | After 1.0 |
 | The request board can show the same requests in a different order. | None planned |
 | Wild birds and village cats move differently on each screen. | On purpose |
@@ -67,7 +66,7 @@ Many of these need a lost connection. **If "Reconnecting..." shows, keep your th
 | Villager names | Show with the mouse only, not with a gamepad. |
 | Join by address | Your character is not kept in the host's save. Use Steam if you can. |
 | Own pictures | Not played with two players on game 1.0.9, never built on a real Windows PC. Only the host's pictures are sent. |
-| Extension Kit | Experimental, made for the older 5.5, not part of the beta download, not checked with beta16. |
+| Extension Kit | Experimental, made for the older 5.5, not part of the beta download, not checked with beta17. |
 | Languages | The mod's own texts are in English only. |
 
 ## Not there yet
@@ -84,7 +83,7 @@ Many of these need a lost connection. **If "Reconnecting..." shows, keep your th
 | **Windows as the host** | Never tried on a real PC. |
 | **The update on Windows** | Never tried on a real PC. |
 | Windows as the joining player | Tried on a real PC with some early betas, beta6 and beta15, nothing newer. |
-| The fixes in beta7 to beta16 | Played in our lab, some only checked by automatic tests. On real PCs we had one evening with beta15 and did not check the fixes one by one. Nothing from beta16 was tried there. |
+| The fixes in beta7 to beta17 | Played in our lab, some only checked by automatic tests. On real PCs we had one evening with beta15 and did not check the fixes one by one. Nothing from beta16 or beta17 was tried there. |
 | Late quest rewards | Played for quests turned in with a villager. Turning in by letter or at the board, festival quests and clothes as a reward were not tried. |
 | Steam invitations | Used on real PCs in early betas, which showed problems. The fixes were only tested with a stand-in for Steam. |
 | Slow or unstable internet | Not measured. Our lab only cuts the connection completely. |

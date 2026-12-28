@@ -53,6 +53,8 @@ function mp_prog_new_state() {
         animals: undefined,
         astat:  {},
         apend:  {},   // animal idx -> current_time() its p_an went out (mp_prog_adoption_yields)
+        dereg:  {},   // animal idx -> the animal, taken out of a stable since the last look at the purse (mp_prog_sales_take)
+        sold:   {},   // animal idx -> true: sold by either of us, no world copy and no late move of the other brings it back
         manger: {},
         home:   undefined,
         bought: {}, // size purchases made here (mp_prog_home_bought), until the partner's p_hm names the same one
@@ -293,11 +295,26 @@ function mp_prog_num_emit_client(_k) {
     mp_emit_event(_ev);
 }
 
+// The animals the game sold since the last look: out of their stable, in no other and not in daycare (SellAnimalsMenu.gml:137 pays in the same call;
+// a move and daycare place the animal in theirs). Returns [idx, value] each.
+function mp_prog_sales_take(_st) {
+    var _out = [], _ks = struct_get_names(_st.dereg);
+    for (var _i = 0; _i < array_length(_ks); _i++) {
+        var _an = _st.dereg[$ _ks[_i]];
+        if (_an.stable != undefined || _an.in_daycare()) { continue; }
+        _st.sold[$ _ks[_i]] = true;
+        array_push(_out, [_an.idx, _an.sell_value()]);
+    }
+    if (array_length(_ks) > 0) { _st.dereg = {}; }
+    return _out;
+}
+
 function mp_prog_num_tick(_k) {
     var _st = mp_progress_state();
     var _n = _st.num[$ _k];
     var _cur = mp_prog_num_get(_k);
     if (mp_is_host()) {
+        if (_k == "g") { mp_prog_sales_take(_st); }
         var _debt = (_k == "g") ? mp_prog_gold_debt() : 0;
         if (_debt > 0 && _cur > 0) { // new gold pays the debt first
             var _pay = min(_debt, _cur);
@@ -316,9 +333,12 @@ function mp_prog_num_tick(_k) {
     }
     if (_n.last == undefined) { _n.last = _cur; return; }
     if (mp_scene_holding()) { _n.last = _cur; return; } // the host's copy of a shared scene pays (MpIntro.gml)
-    if (_cur != _n.last) {
+    var _sales = (_k == "g") ? mp_prog_sales_take(_st) : [];
+    if (_cur != _n.last || array_length(_sales) > 0) {
         _n.seq += 1;
-        array_push(_n.pend, { q: _n.seq, d: _cur - _n.last });
+        var _it = { q: _n.seq, d: _cur - _n.last };
+        if (array_length(_sales) > 0) { _it.an = _sales; } // the animals travel with their money: the host counts both or neither
+        array_push(_n.pend, _it);
         _n.last = _cur;
         mp_prog_num_emit_client(_k);
     } else if (array_length(_n.pend) > 0 && _st.tc % mp_ticks(MP_PROG_BCAST_EVERY) == 0) {
@@ -337,6 +357,46 @@ function mp_prog_num_tick(_k) {
 function mp_prog_delta_ok(_it, _k) {
     return is_struct(_it) && is_real(_it[$ "q"]) && is_real(_it[$ "d"]) && floor(_it.q) == _it.q && floor(_it.d) == _it.d
         && _it.q > 0 && _it.q <= MP_NUM_SEQ_MAX && abs(_it.d) <= (_k == "g" ? MP_NUM_DELTA_MAX : MP_NUM_RENOWN_DELTA_MAX);
+}
+
+// The animals she sold with this event that stand here (MpWindows.gml: a window of ours that holds one closes first).
+function mp_prog_sale_ids(_ev) {
+    var _out = [], _its = is_array(_ev[$ "it"]) ? _ev.it : [];
+    for (var _i = 0; _i < array_length(_its); _i++) {
+        var _all = is_struct(_its[_i]) ? _its[_i][$ "an"] : undefined;
+        if (!is_array(_all)) { continue; }
+        for (var _j = 0; _j < array_length(_all); _j++) {
+            var _s = _all[_j];
+            if (is_array(_s) && array_length(_s) == 2 && mp_prog_animal_id_ok(_s[0]) && find_animal(_s[0], true) != undefined) { array_push(_out, _s[0]); }
+        }
+    }
+    return _out;
+}
+
+// host: the animals she sold with this amount leave here too. One that is gone already (the host sold it, both at once or apart) is paid for: returns
+// the gold of those, which does not count. Its balance then corrects her purse.
+// shortcut: one the host never had is refused as well (she bought and sold it while her world copy was on its way); upgrade when a lab shows it.
+function mp_prog_sales_in(_it) {
+    var _no = 0, _all = is_array(_it[$ "an"]) ? _it.an : [];
+    for (var _i = 0; _i < array_length(_all); _i++) {
+        var _s = _all[_i];
+        if (!is_array(_s) || array_length(_s) != 2 || !mp_prog_animal_id_ok(_s[0]) || !is_real(_s[1]) || !(_s[1] >= 0 && _s[1] <= MP_NUM_DELTA_MAX) || floor(_s[1]) != _s[1]) { continue; }
+        if (find_animal(_s[0], true) == undefined) {
+            _no += _s[1];
+            mp_probe("sale_twice");
+            show_debug_message("[MT] progress: she sold animal " + string(_s[0]) + " too, its " + string(_s[1]) + " gold do not count again");
+            continue;
+        }
+        mp_prog_on_animal_gone({ idx: _s[0] });
+        mp_progress_state().sold[$ string(_s[0])] = true;
+    }
+    return _no;
+}
+
+// A world copy built before the host knew of her sale has the animal again.
+function mp_prog_sold_out() {
+    var _ks = struct_get_names(mp_progress_state().sold);
+    for (var _i = 0; _i < array_length(_ks); _i++) { mp_prog_on_animal_gone({ idx: real(_ks[_i]) }); }
 }
 
 // host: apply joiner deltas once (per session id + sequence number); what does not fit is dropped here, at the trust boundary
@@ -359,8 +419,9 @@ function mp_prog_on_num_delta(_ev) {
             continue;
         }
         if (_it.q <= _last) { continue; }
-        var _owed = (_en != undefined) ? _en.gd : (_n.cut[$ _ev.sid] ?? 0), _pay = max(0, min(_it.d, _owed));
-        var _cut = mp_prog_num_host_add(_ev.n, _it.d - _pay);
+        var _d = (_ev.n == "g") ? _it.d - mp_prog_sales_in(_it) : _it.d;
+        var _owed = (_en != undefined) ? _en.gd : (_n.cut[$ _ev.sid] ?? 0), _pay = max(0, min(_d, _owed));
+        var _cut = mp_prog_num_host_add(_ev.n, _d - _pay);
         if (_en != undefined) { _en.gd = _owed - _pay + _cut; } else { _n.cut[$ _ev.sid] = _owed - _pay + _cut; }
         _short += _cut;
         if (_ev.n == "r") { mt_fhn_renown_in(); } // MpFarmhandNet.gml
@@ -380,7 +441,14 @@ function mp_prog_on_num_short(_ev) {
 // from before were counted into its saved purse or lost with it: sent again they would count twice, so they are dropped.
 function mp_prog_num_epoch(_n, _ep) {
     if (!is_string(_ep)) { return; }
-    if (is_string(_n[$ "hep"]) && _n.hep != _ep) { global.mp_ql_seen = undefined; } // the same request can be turned in again on the same day (mp_ql_key)
+    if (is_string(_n[$ "hep"]) && _n.hep != _ep) {
+        global.mp_ql_seen = undefined; // the same request can be turned in again on the same day (mp_ql_key)
+        // His save tells which animals he has: a sale it does not know is undone with its gold. One her animal poll has not looked at yet (it stands while
+        // a copy is awaited) leaves the poll's list too: without the mark it would take the animal from him, for no gold, when that copy never comes.
+        var _st = mp_progress_state(), _ks = struct_get_names(_st.sold);
+        for (var _i = 0; _i < array_length(_ks); _i++) { if (_st.animals != undefined) { struct_remove(_st.animals, _ks[_i]); } }
+        _st.sold = {};
+    }
     if (is_string(_n[$ "hep"]) && _n.hep != _ep && array_length(_n.pend) > 0) {
         show_debug_message("[MT] progress: the host started again, " + string(array_length(_n.pend)) + " unacknowledged deltas of hers are dropped");
         _n.pend = [];
@@ -1992,7 +2060,9 @@ function mp_prog_animal_poll() {
         var _old = struct_get_names(_st.animals);
         for (var _i = 0; _i < array_length(_old); _i++) {
             if (_seen[$ _old[_i]] == undefined) {
-                mp_emit_event({ k: "p_ag", idx: real(_old[_i]), dc: false });
+                var _ev = { k: "p_ag", idx: real(_old[_i]), dc: false };
+                if (!mp_is_host() && _st.sold[$ _old[_i]] == true) { _ev.sl = true; } // it goes with its gold (mp_prog_sales_in); a partner build without that takes this
+                mp_emit_event(_ev);
                 struct_remove(_st.astat, _old[_i]);
                 struct_remove(_st.apend, _old[_i]);
             }
@@ -2020,6 +2090,7 @@ function mp_prog_adoption_yields(_b) {
             if (ARI.held_animal_id == _an.idx) { mp_animal_hold_clear(); }
             if (_an.instance != undefined) { instance_destroy(_an.instance); }
             _b.stable.deregister(_an);
+            struct_remove(_st.dereg, _key); // no sale
             array_delete(GAME_STATS.animals, _gi, 1);
             ARI.modify_gold(_g[$ "cost"] ?? 0);
             struct_remove(_st.animals, _key);
@@ -2073,11 +2144,13 @@ function mp_prog_animal_unlink(_an) {
         _an.breeding_with = undefined;
         _an.ate_breeding_treat = false;
         _an.stable.deregister(_an);
+        struct_remove(mp_progress_state().dereg, string(_an.idx)); // the partner's doing, not a sale of ours
     }
 }
 
 function mp_prog_on_animal_new(_ev) {
     if (!is_struct(_ev[$ "a"]) || !mp_prog_animal_id_ok(_ev.a[$ "idx"])) { return; }
+    if (mp_progress_state().sold[$ string(_ev.a.idx)] == true) { return; } // moved or given to daycare there before the sale was known
     var _dc = _ev.bk == MP_ANIMAL_DAYCARE;
     var _b = _dc ? undefined : mp_prog_find_building(_ev.bk);
     if (!_dc && _b == undefined) { return; }
@@ -2103,7 +2176,7 @@ function mp_prog_on_animal_new(_ev) {
 }
 
 function mp_prog_on_animal_gone(_ev) {
-    if (!mp_prog_animal_id_ok(_ev[$ "idx"])) { return; }
+    if (!mp_prog_animal_id_ok(_ev[$ "idx"]) || (_ev[$ "sl"] == true && mp_is_host())) { return; } // sl: it leaves with its gold (mp_prog_sales_in)
     var _an = find_animal(_ev.idx, true);
     if (_an == undefined || (_ev[$ "dc"] == true && _an.in_daycare())) { return; }
     if (_an.instance != undefined) { instance_destroy(_an.instance); }
@@ -2422,6 +2495,7 @@ function mp_progress_snapshot_apply(_snap) {
         _st.fwant = undefined;
         _st.cal = CALENDAR.time; // the copy's day is not a day change
         mp_prog_fact_want(_st, "world", 180); // facts the load wrote natively after the baseline read
+        mp_prog_sold_out();
         mp_prog_animal_poll();
     } catch (_e6) { mp_prog_err("snap_baseline", _e6); }
     _st.ready = true;
@@ -2495,6 +2569,8 @@ function mp_progress_tick() {
         // Her gold too: the store takes it at once and the copy's balance would hand it back (mp_prog_snap_num).
         if (global.mp_world_adopted) {
             _st.tc += 1;
+            var _bs = mp_prog_stalls(); // no animal poll yet that wraps them: an animal she sells now is known too (mp_prog_sales_take)
+            for (var _i = 0; _i < array_length(_bs); _i++) { mp_hook_wrap_stable(_bs[_i].stable); }
             mp_prog_guarded("gold", function() { mp_prog_num_tick("g"); });
             mp_prog_home_tick(_st, true);
         }

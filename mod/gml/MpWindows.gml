@@ -25,7 +25,8 @@
 // What her event takes away: 1 the home of an animal (sold, bought, daycare, another stable), 2 a building site or a bell, 3 a building, 0 nothing
 // a window holds. A site goes part by part: whichever part comes first counts, by what stands on its cell in our room.
 function mp_win_ev_class(_ev) {
-    if (_ev.k == "p_an" || _ev.k == "p_ag") { return 1; }
+    if (_ev.k == "p_an" || (_ev.k == "p_ag" && _ev[$ "sl"] != true)) { return 1; } // sl: the animal went with her gold before
+    if (_ev.k == "p_nd") { return (array_length(mp_prog_sale_ids(_ev)) > 0) ? 1 : 0; }
     var _o = _ev[$ "oid"];
     if (_ev.k != "gone" || !is_real(_o)) { return 0; }
     if (object_id_to_object_category(_o) == ObjectCategory.Building) { return 3; }
@@ -134,9 +135,14 @@ function mp_win_hold(_ev) {
         // a wait is this event's: one given up without another look (a world copy, a cut link) or ended by the limit is not her next one's
         if (global[$ "mp_win_s"] != _ev[$ "s"]) { global.mp_win_s = _ev[$ "s"]; global.mp_win_t = undefined; global.mp_win_said = false; }
         _wait = mp_win_clear(_c);
-        var _idx = (_ev.k == "p_ag") ? _ev[$ "idx"] : ((_ev[$ "bk"] == MP_ANIMAL_DAYCARE && is_struct(_ev[$ "a"])) ? _ev.a[$ "idx"] : undefined);
+        var _ids = [];
+        if (_ev.k == "p_nd") { _ids = mp_prog_sale_ids(_ev); }
+        else if (_ev.k == "p_ag") { _ids = [_ev[$ "idx"]]; }
+        else if (_ev[$ "bk"] == MP_ANIMAL_DAYCARE && is_struct(_ev[$ "a"])) { _ids = [_ev.a[$ "idx"]]; }
+        var _rings = false;
+        for (var _i = 0; _i < array_length(_ids); _i++) { _rings = _rings || mp_win_bell_runs(_ids[_i]); }
         // the chain stands while a menu or the window pauses our game (ChainManager.gml:79): the limit counts its running time only
-        if (!_wait && mp_win_bell_runs(_idx)) { _wait = true; _cap = MP_WIN_BELL_MS; if (non_cutscene_pause()) { global.mp_win_t = undefined; } }
+        if (!_wait && _rings) { _wait = true; _cap = MP_WIN_BELL_MS; if (non_cutscene_pause()) { global.mp_win_t = undefined; } }
     } catch (_e) { mp_prog_err("win_hold", _e); _wait = false; }
     if (!_wait) { global.mp_win_t = undefined; global.mp_win_said = false; return false; }
     var _t = global[$ "mp_win_t"];
