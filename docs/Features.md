@@ -70,7 +70,7 @@ Everything Mistria Together does in **1.0.0-beta17**, area by area. What does no
 | Sync villagers | on | Villagers do the same on both screens. |
 | Allow Play alone | on | Whoever waits at a scene can play it alone. |
 | Allow chat | on | Text messages between you. |
-| Allow chests anywhere | on | New chests in more rooms than the game allows. |
+| Allow chests anywhere | on | New chests in more rooms than the game allows. Better off for now, see [Known issues](Known-Issues.md#something-gets-stuck). |
 | Share recipes and cosmetics | on | What one of you learns, both know. |
 | Romance | each player's own | Own hearts and dates, or shared. Fixed when the farm is created. |
 | Allow cuddling in bed | off | For players married to each other. |
@@ -127,7 +127,7 @@ All rules were switched on and off in a running lab session. We did not replay t
 |---|---|---|---|
 | Shared chests | The same content for both, nothing doubled. | Host settles ties | Works |
 | Busy chest | A chest, shipping bin or auto feeder your partner has open does not open for you. | Host | Works, lightly tested |
-| Chests anywhere | Put chests in more rooms, also in villagers' houses. | Host rule | Works, lightly tested |
+| Chests anywhere | Put chests in more rooms, also in villagers' houses. | Host rule | Partly: a chest in a villager's way can [close both games](Known-Issues.md#something-gets-stuck) |
 | Sort chest | Make any chest a sort chest. Close it, and its items move to the matching chests. What fits nowhere stays inside. | Host moves the items | Works |
 | Chest tools | Store bag items, find an item, name a chest, pick what a chest icon collects. | Host moves the items | Works, lightly tested |
 | Crafting from a chest | Two crafters, one stack: only one result. | Host | Works |
@@ -368,7 +368,7 @@ If your partner is not connected, nobody waits, and you can sleep alone.
 | Feature | What you get | Who decides | Status |
 |---|---|---|---|
 | Updates itself on Linux | New betas download in the background and install at the next start. | Each player | Works |
-| Updates itself on Windows | The same, but it installs when you close the game. | Each player | Works, lightly tested (never on a real Windows PC) |
+| Updates itself on Windows | Meant to install when you close the game. | Each player | Does not work in beta17 and older, [install by hand](Updates.md) |
 | Automatic updates on or off | *Settings > Co-op > Automatic updates*. Off: nothing downloads or installs. | Each player | Works on Linux; on Windows only checked by automatic tests |
 | Safe updates | Only signed, newer versions are accepted. If the game fails to start twice, the old version comes back. | Automatic | Works |
 | What's new | A short window after each update. | Your screen | Works |

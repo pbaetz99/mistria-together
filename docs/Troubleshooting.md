@@ -68,7 +68,7 @@ On the title screen, "Can't see the farm yet" means that the host has not opened
 
 - **"The update did not work":** your old version is kept. The window asks for `relay.log`; that file no longer exists. Please send the [files below](#which-files-to-send) instead.
 - **"The update was not installed. A game file is write-protected …":** run `bash beta.sh on` from the newest package.
-- **"Update ready" comes back after a restart:** close the game completely, wait a minute, start it again. If it stays, download the newest package and run the installer.
+- **"Update ready" comes back after a restart, or you still have the old version:** on Windows this is a known fault in beta17 and older. Download the newest package and run `Install-Beta.bat`. On Linux, close the game completely, wait a minute, start it again. If it stays, download the newest package and run the installer.
 - **The game did not open again after *Update now*:** start it by hand.
 
 ## Install problems

@@ -64,7 +64,7 @@ Mistria Together is an unofficial fan project. It is not made, endorsed or suppo
 </tr>
 <tr>
 <td><img src="screenshots/map-places.png" alt="The map with a dropdown list of all places: farm, home, clinic, inn, general store and more"><br><b>A better map.</b> Pick a place from the list, see your partner and your quest goals.</td>
-<td><img src="screenshots/update-ready.png" alt="Title screen with the window Update ready and the buttons Later and Update now"><br><b>Updates itself.</b> New betas download in the background, signed and checked.</td>
+<td><img src="screenshots/update-ready.png" alt="Title screen with the window Update ready and the buttons Later and Update now"><br><b>Updates itself on Linux.</b> New betas download in the background, signed and checked. On Windows you install them by hand for now.</td>
 </tr>
 </table>
 
@@ -91,12 +91,14 @@ Details, who decides what, and how well each part is tested: **[Features](docs/F
 
 ## What does not work yet
 
-The five most important points. The full list with workarounds: **[Known issues](docs/Known-Issues.md)**.
+The most important points. The full list with workarounds: **[Known issues](docs/Known-Issues.md)**.
 
-1. **Windows as the host** and **the update on Windows** were never tried on a real PC.
-2. **Clearing while disconnected:** a dig site, rock or barrel that you both clear can give its items twice.
-3. **Building while disconnected:** on the same spot only the host's building stays. The joining player gets the cost back, but not animals and furniture.
-4. **Not everything was played with two players:** 96 of 374 quests in full, and parts of the festivals are still open.
+1. **Chests in the inn or in villagers' houses:** if one stands where a villager has to walk in a story scene, the game closes for both of you. Keep chests out of there for now. *A fix is in work.*
+2. **Updates on Windows** are downloaded but not installed in beta17 and older. Run `Install-Beta.bat` from the newest package by hand. *A fix is in work.*
+3. **Windows as the host** was never tried on a real PC.
+4. **Clearing while disconnected:** a dig site, rock or barrel that you both clear can give its items twice.
+5. **Building while disconnected:** on the same spot only the host's building stays. The joining player gets the cost back, but not animals and furniture.
+6. **Not everything was played with two players:** 96 of 374 quests in full, and parts of the festivals are still open.
 
 ## What is planned
 
@@ -149,7 +151,7 @@ The beta downloads its own build of the mod installer (0.18.0-mt.1), because the
 <details>
 <summary><b>Do both players need the mod?</b></summary>
 
-Yes, and the same version. The beta updates itself. If the versions differ, the game tells you.
+Yes, and the same version. The beta updates itself on Linux. On Windows you [install new versions by hand](docs/Updates.md) for now. If the versions differ, the game tells you.
 </details>
 
 <details>

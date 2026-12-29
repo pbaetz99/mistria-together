@@ -2,12 +2,15 @@
 
 # Updates
 
-Both players always need the **same version** of Mistria Together. The beta updates itself, on Windows and on Linux.
+Both players always need the **same version** of Mistria Together. The beta updates itself on Linux. **On Windows you have to install new versions by hand for now.**
 
 | | Status |
 |---|---|
 | Update on Linux | Works |
-| Update on Windows | Works, lightly tested. It has never run on a real Windows PC. |
+| Update on Windows | **Does not work in beta17 and older.** The update is downloaded, but not installed. |
+
+> [!IMPORTANT]
+> **On Windows:** close the game, download `Mistria-Together-Beta-Windows.zip` from the [beta page](https://github.com/pbaetz99/mistria-together/releases/tag/beta-channel) and run `Install-Beta.bat`, also over an older beta. See [Installation](Installation.md#windows). A fix is in work. You also need to install the version that brings it by hand, once.
 
 ## How an update works
 
@@ -20,9 +23,9 @@ Both players always need the **same version** of Mistria Together. The beta upda
    - **While you play:** choose *OK*, and go back to the title when it suits you both. The reminder comes back every 30 minutes.
 4. The update installs:
    - **Linux:** at the next start, before the game window appears. This usually takes less than a minute. Do not start the game a second time.
-   - **Windows:** right after the game closes. Wait about a minute.
+   - **Windows:** meant to install right after the game closes. This does not work in beta17 and older, see above.
 
-**The game does not open again by itself?** Start it by hand through Steam. The update still installs.
+**The game does not open again by itself?** Start it by hand through Steam. On Linux the update still installs.
 
 After an update, the "What's new" window shows once on the title screen.
 

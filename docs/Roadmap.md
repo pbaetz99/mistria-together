@@ -34,7 +34,7 @@ Apart from small settings, no new features are added until then. Only fixes, tes
 |---|---|
 | A test round on two real PCs | About 130 co-op areas count for 1.0. They work in our lab, fully or in part, but none has its final check on real PCs. |
 | Windows as the host | Never tried on a real PC. |
-| The update on Windows | Never tried on a real PC. |
+| The update on Windows | Does not install in beta17 and older. A fix is in work, then it has to be tried on a real PC. |
 | A new farm from day 1, for many hours | In our lab, the first 17 days were played together from a new game, with beta15. Not done on real PCs. |
 | Late join on a festival day, harvest stand | Joining late once ended on the title screen, cause open; the last 8 tries worked. The stand at the harvest festival was not played with two players. |
 | The rest of the second house | After moving out, the joining player's spouse can stand in a different house on each screen. |

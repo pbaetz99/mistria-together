@@ -16,6 +16,7 @@ Many of these need a lost connection. **If "Reconnecting..." shows, keep your th
 |---|---|---|
 | You both press Buy at the same moment and the shared gold is only enough for one: both of you get the goods. The missing gold is taken from what the joining player earns next, and a message says so. | Buy one after the other when gold is short. | None planned |
 | You both build on the same spot while disconnected: the host's building stays. The joining player gets the blueprint, the material and what was stored inside back, but not the animals, furniture and chests. | Build while you are connected. | None planned |
+| You put a chest on a spot where, on your partner's screen, someone is standing (your partner or a villager), and fill it right away: what you put in can be lost for both. Found in the code, not seen in a game yet. | Put chests on free spots, away from your partner and villagers. | In work |
 | You both clear the same dig site, rock or barrel while disconnected: the items can come twice. A monster you both kill then counts twice for a quest. | Nothing to do. We chose doubled over lost. | None planned for the next beta |
 | You buy a house upgrade or a farm expansion: the recipe scroll and the part lie on the ground, and your partner can take them. If you both buy the expansion at once, there is only one scroll. | Pick them up right away. | None yet |
 | The host's box for town rank rewards is full: the host's own potion or clothes land on the ground in town, and the joining player can pick them up. | The host empties the box before the next rank. | None yet |
@@ -26,10 +27,14 @@ Many of these need a lost connection. **If "Reconnecting..." shows, keep your th
 
 ## Something gets stuck
 
+> [!IMPORTANT]
+> **Keep chests out of the inn and out of villagers' houses until this is fixed.** A chest that stands where a villager has to walk in a story scene closes the game **for both of you**. We saw it in our lab in the inn, in a scene about its repair. Other buildings may be affected too. The rule *Allow chests anywhere* allows such chests, and it is on by default. Take out the chests that are already there, and turn the rule off before you start. A fix is in work.
+
 **If the host's game hangs or crashes,** everything since the last save can be lost. After an error the mod tries to write an [emergency save](Saves-and-Backups.md#what-gets-backed-up) first. If it happens to the joining player, start the game and join again; we saw no loss that way in our lab, but did not count every bag and chest.
 
 | Problem | What you can do | Fix |
 |---|---|---|
+| **Windows:** the game downloads a new beta and shows "Update ready", but after closing the game you still have the old version. This affects beta17 and older. | Install new versions by hand: download the newest package and run [`Install-Beta.bat`](Installation.md#windows). You also need to do this once for the version that brings the fix. | In work |
 | The joining player's game closes before its first save: the intro and character creation play again. | Play through them. We saw this twice; when we checked, the character came back afterwards. | None yet |
 | After three wrong invite codes, even the right one is refused. | Restart the game, then enter the right code. | None yet |
 | After about a minute without a connection, the joining player is sent back to the title. | Join again. The farm is kept. | Works as intended |
@@ -81,7 +86,7 @@ Many of these need a lost connection. **If "Reconnecting..." shows, keep your th
 | What | Where we stand |
 |---|---|
 | **Windows as the host** | Never tried on a real PC. |
-| **The update on Windows** | Never tried on a real PC. |
+| **The update on Windows** | Does not work in beta17 and older, see [Something gets stuck](#something-gets-stuck). Found on a Windows test system, never tried on a real PC. |
 | Windows as the joining player | Tried on a real PC with some early betas, beta6 and beta15, nothing newer. |
 | The fixes in beta7 to beta17 | Played in our lab, some only checked by automatic tests. On real PCs we had one evening with beta15 and did not check the fixes one by one. Nothing from beta16 or beta17 was tried there. |
 | Late quest rewards | Played for quests turned in with a villager. Turning in by letter or at the board, festival quests and clothes as a reward were not tried. |

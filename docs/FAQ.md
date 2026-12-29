@@ -13,7 +13,7 @@ The [1.0 beta](Beta.md). It is the only one on offer. Version 5.5 is outdated an
 Not yet. Before 1.0 we still want to fix the open problems and play through it on real PCs. See the [Roadmap](Roadmap.md).
 
 ### Do both players need the mod?
-Yes, in the same version. The beta [updates itself](Updates.md).
+Yes, in the same version. The beta [updates itself](Updates.md) on Linux. On Windows you install new versions by hand for now.
 
 ### Do both players need to own the game?
 Yes. Each player needs an own copy of Fields of Mistria on Steam.

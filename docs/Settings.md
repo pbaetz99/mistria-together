@@ -25,7 +25,7 @@ Rules are saved with the farm, so each farm keeps its own. *Who can join* is dif
 | **Sync villagers** | On / Off | On | Villagers do the same on both screens. Off: each game moves its villagers on its own. |
 | **Allow Play alone** | On / Off | On | Whoever waits at a story scene can choose to play it alone. |
 | **Allow chat** | On / Off | On | Messages between you (key T). |
-| **Allow chests anywhere** | On / Off | On | You can place new chests in more places than the game allows, for example in villagers' houses. |
+| **Allow chests anywhere** | On / Off | On | You can place new chests in more places than the game allows, for example in villagers' houses. Turn it off for now: a chest in a villager's way can [close both games](Known-Issues.md#something-gets-stuck). |
 | **Share recipes and cosmetics** | On / Off | On | Recipes, clothes, animal and pet cosmetics and songs are unlocked for both. |
 | **Romance** | Each player's own / Shared | Each player's own | Hearts, dates and marriage with villagers. **Fixed when the farm is made.** In *Settings > Co-op* the row is called *New farms: shared romance*. |
 | **Allow cuddling in bed** | On / Off | **Off** | Players who are married to each other can cuddle up at night, if both say yes. |

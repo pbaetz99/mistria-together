@@ -53,7 +53,7 @@ The short version. [Features](Features.md) has every detail.
 | Lobby and farm rules | Works | |
 | Steam invitations | Works, lightly tested | Early betas showed problems on real PCs. The fixes were only tried with our Steam stand-in. |
 | Automatic update on Linux | Works | |
-| Automatic update on Windows | Works, lightly tested | Never run on a real Windows PC. |
+| Automatic update on Windows | Does not work yet | Downloads the update, but does not install it. [Install by hand](Updates.md). |
 | Own pictures | Partly | Only the host's pictures are sent. Not played with two players on game 1.0.9. |
 | Extension packages | Partly | Made for the older 5.5, not part of the beta download, not checked with beta17. See [Extension Kit](Extension-Kit.md). |
 
@@ -63,7 +63,7 @@ The short version. [Features](Features.md) has every detail.
 
 ## Switch to the beta (once, by hand)
 
-Do this on **both PCs**, with the game **closed**. After that the beta updates itself.
+Do this on **both PCs**, with the game **closed**. After that the beta updates itself on Linux. On Windows, install new versions by hand for now, see [Updates](Updates.md).
 
 - **Windows:** unpack `Mistria-Together-Beta-Windows.zip`, double-click `Install-Beta.bat`.
 - **Linux:** unpack `Mistria-Together-Beta-Linux.zip`, run `bash beta.sh on`, paste the launch option into Steam.

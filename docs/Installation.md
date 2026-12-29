@@ -80,7 +80,7 @@ Go on with [Playing together](Playing-Together.md).
 
 ## Updating
 
-- **The mod** updates itself, see [Updates](Updates.md).
+- **The mod** updates itself on Linux. On Windows, download the newest package and run `Install-Beta.bat` again for now, see [Updates](Updates.md).
 - **The game** was updated by Steam and the mod is gone? See [After a game update](Updates.md#after-an-update-of-fields-of-mistria).
 
 ## Uninstall
